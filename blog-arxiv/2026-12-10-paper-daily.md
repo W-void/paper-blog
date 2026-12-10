@@ -3,99 +3,92 @@ title: "【推荐系统 Paper 日报】2026-12-10"
 date: 2026-12-10
 authors: [wangshuli]
 tags: [推荐系统, Paper日报, arxiv]
-km_source: "https://km.sankuai.com/md/2805588504"
+km_source: "https://km.sankuai.com/md/2806085591"
 ---
 
 # 【推荐系统 Paper 日报】2026-12-10
 
 ## 📊 今日概览
 
-今天整理的是 arXiv cs.IR 在 **2026 年 12 月 9 日（周三）** 公告的最新论文，共 **21 篇**，其中推荐系统相关 **7 篇**。本期亮点颇多：阿里系的 OPERA 技术报告放出了工业级混合内容推荐的一站式重排架构（A/B 实验 IPV +12%）；还有两篇「反直觉」的研究值得一读——一篇证明了推荐系统里的「可用性偏差」会让最好的商品被系统性低估，另一篇发现延迟转化会让离线评估「提前判死刑」选错模型。
+arXiv cs.IR 于 12 月 10 日（周四）新收录 22 篇论文，其中推荐系统相关 6 篇。今天的看点相当密集：两篇顶会论文值得关注——AAAI 2027 的 LLM 推荐器曝光偏差审计和 WSDM 2027 的基础模型 vs 行为信号之争；另外还有一篇"不训练也要打 GNN"的无学习超图检索，以及用微分几何分析序列推荐误差累积的硬核研究。
 
 ## 🔥 推荐系统论文深度解读
 
-### 1. OPERA：混合内容推荐的一站式排序与分配架构（工业落地）
+### 1. Auditing Title-Style Exposure Shifts in LLM Recommenders with Item Title Generation
 
-📄 [arXiv:2612.12810](https://arxiv.org/abs/2612.12810) | 技术报告 | Ge Fan, Chenyi Wang, Sitong Lu 等（含 Han Zhu、Bo Zheng 等阿里系作者团队）
+📄 [arXiv:2612.14249](https://arxiv.org/abs/2612.14249) | AAAI 2027 | Jie Zhao, Dengwei Feng, Ziyu Guan, Cai Xu
 
-**🗣️ 大白话：** 想象你刷一个页面，视频、短剧、直播、广告全混在一起。传统做法是「先精排再混排」，两条流水线各自算一遍，重复打分还只能对几十个候选做重排。OPERA 的思路很粗暴但有效：一个共享的多任务打分模型统一负责所有内容类型和所有阶段，把精排和混排合成一次前向（One-Pass），省下来的延迟时间拿去干正事——把重排候选池扩大 8 倍，直接对几百个候选做重排。上线后有效消费 PV +13.36%，IPV +12.01%。
+**🗣️ 大白话：** 生成式 LLM 推荐器喜欢"说"什么样的商品标题，就会更多推什么样的商品。这篇论文做了个"审计"：把商品标题按语言风格分组（名词多不多、句法结构、风格 embedding），发现 LLM 推荐器的输出会系统性地放大某些风格、压制另一些风格——而且这种偏差跟商品热度关系不大，也不是"正确答案本来就是这个风格"。也就是说，这种风格偏差是模型自己带来的，不是在拟合真实需求。
 
-**🔬 专业讲解：** 这是一篇工业级 production 技术报告（50 页），核心贡献是解耦「共享预估」与「业务分配」：① 统一事件埋点、标签与多任务打分到单一模型 Overture，通过 sample-type-aware 的特征 mask 支持异构样本混训；② 通过线上回放（production replay）验证跨阶段一致性后，才合并精排与混排为一次 serving，并把位置相关策略迁移到最终展示序上；③ 将节省的延迟投入业务分发通道与类型化坑位预留，把重排候选规模从几十个扩到数百个。在购买导向的 feed 上通过服务同置（colocation）进一步把候选扩到约 1000 个。对做工业推荐架构的同学来说，这篇的「预估统一化 + 延迟再投资」设计思路非常值得精读。
-
----
-
-### 2. 当最好的商品先下架：推荐系统中的可用性偏差
-
-📄 [arXiv:2612.13427](https://arxiv.org/abs/2612.13427) | 理论+实证 | Wenjun Zhou, Pan Li, D.J. Wu
-
-**🗣️ 大白话：** 众筹、招聘、租房这类平台有个共同特点：越受欢迎的商品/岗位越早被「抢完下架」。而推荐模型训练时的负采样会把这些「已关闭」的商品当成用户不喜欢的负样本——这就出大问题了：**最好的商品反而被当成了差商品的陪衬**。作者证明这不是数据量的问题：就算数据无限多，这种偏差也不会消失，每个商品学到的效用值都被一个与「开放时长和竞争强度」相关的偏移量污染了。解药也很简单：只拿「当时还开放」的商品做对比（active-set estimator），就能恢复真实效用。
-
-**🔬 专业讲解：** 论文形式化定义了 demand-depleted marketplace 中的 availability bias，证明朴素估计量的极限不收敛于真实效用，而是带 item-specific 的确定性偏移；提出 active-set estimator 并证明其一致性。在一个教育众筹平台全量日志上的实验显示：如果用全目录评估，平台会错误地砍掉「筹款进度」这类状态特征，导致线上模型准确率低 14%、少捕获 9% 的捐赠金额。文末给了实操建议：平台应先检验「需求是否决定商品何时关闭」，若是，则训练、评估、选型都应基于 active set。对做负采样和转化归因的同学，这是一篇方法论层面的必读。
+**🔬 专业讲解：** 针对 title-generating LLM 推荐器（以 item title 作为 textual identifier），论文提出一套系统性的曝光偏移审计框架：(1) 基于词性模式、句法结构和学习式风格 embedding 三种粒度构建 title-style 分组；(2) 以行为分布与物品池分布的凸组合作为参考基线，度量输出分布层面的散度；(3) 量化各分组相对于参考基线的放大/压制系数。在三个 Amazon 域上的实验显示：三种风格表示下均存在持续的曝光偏移，在 rank-1 位置最强但低排名也不衰减；真值分布并不比参考基线更接近模型输出，基于流行度的分布也无方向一致性——说明偏移既非拟合真值风格构成、也非流行度偏差所致。这为生成式推荐的内容侧公平性审计提供了方法论。
 
 ---
 
-### 3. RecScale：少堆层、多循环的参数高效序列推荐
+### 2. Objective vs. Subjective Content Understanding: Quantifying the Gap Between World Knowledge in Foundation Models And User Behavior For Short-Video Engagement Forecast
 
-📄 [arXiv:2612.12929](https://arxiv.org/abs/2612.12929) | 框架论文 | Yuqing Liu, Huiyuan Chen, Jingru Cheng, Geo Zhang, Philip S. Yu
+📄 [arXiv:2612.14174](https://arxiv.org/abs/2612.14174) | WSDM 2027 | Hao Yu, Yuanfeng Li 等（含 Lars Backstrom、Fei Sha）
 
-**🗣️ 大白话：** 序列推荐模型想变强，常规操作是「堆更深」，但深度和参数量是绑死的，越深越贵。这篇问了一个好问题：**到底需要多少「独立」的参数才能保住效果？** 答案是——比你想的少很多。把 2 个 block 循环用 8 遍（有效深度 16），参数量直降 87.5%，效果只掉 3-4%；再加一点「每层专属的低秩 adapter」做个性化，HSTU 的 NDCG@10 损失缩到 0.94%，Mamba-2 甚至还能反超 1.5%。
+**🗣️ 大白话：** 冷启动场景下大家都爱用多模态大模型的 embedding 来理解内容，默认"模型懂了这个视频是什么 = 用户会喜欢它"。这篇论文较真地量化了这个假设到底有多不靠谱：用冻结的基础模型理解内容（客观理解），和直接拿用户行为数据端到端训练（主观理解）之间的差距。结论是：端到端一直赢；模型规模从 2B 加到 8B 能缩小差距但缩不完全，行为监督干不掉。而且内容理解的价值窗口很窄——内容上线 24 小时后，行为数据一积累它就不太有用了。
 
-**🔬 专业讲解：** RecScale 将递归参数共享与深度特化的低秩 specialization 相结合，解耦「计算深度」与「独立参数量」。在注意力型 HSTU 与 state-space 型 Mamba-2 两种编码器上从零联合训练共享权重与 adapter，并在 4 个 Amazon 数据集上系统分析了共享块数、adapter 秩、计算深度与循环策略对 trade-off 的影响。结论「stack less, loop more」为参数高效的序列推荐 scaling 提供了新范式，工程上很容易迁移到现有架构。
-
----
-
-### 4. EvoUSR：自进化的专家教师，破解推荐模拟器的低资源困境
-
-📄 [arXiv:2612.13269](https://arxiv.org/abs/2612.13269) | 方法论文 | Chenghao Yang, Junyi Bian, Haipang Wu, Qiang Wang, Jitao Sang
-
-**🗣️ 大白话：** 推荐系统想上线前先拿「模拟用户」做 A/B 沙盘推演，但模拟器需要真实行为标签来校准，而标签太少了。直接让通用 LLM 打标签？它会把自己的偏见带进来。EvoUSR 的巧思在于：把宝贵的少量真实反馈花在「可复用的决策规则」上，给一个冻结的 LLM 教师不断改写规则集——每次改写都实际执行一遍，数它修好了几个错、又引入了几个错，优胜劣汰。然后教师给 1 万个无标签场景打标，再训练一个 2B 的轻量学生模型。
-
-**🔬 专业讲解：** 技术路径是 teacher-student 蒸馏 + 规则进化：教师 LLM 冻结参数，进化的对象是决策规则集（基于完整预测上下文整体重写，并通过「修复/引入错误计数」筛选）；学生为 Qwen3.5-2B，在教师标注的 10,000 条无标签输入上训练。公开基准 UserMirrorer-eval（11 域 6,400 场景）上，专家教师以每域仅 100 条拟合 + 100 条验证标签达到 49.41% macro 准确率（无规则教师 47.54%），学生达 42.13%，超过直接 SFT（39.24%）。对做 user simulator / 线上实验替代方案的同学很有参考价值。
+**🔬 专业讲解：** 论文将"多模态 embedding 相似度可替代行为信号"这一隐含假设显式化，在大规模短视频数据上通过两个任务量化客观理解（冻结基础模型 embedding + 学习头）与主观理解（端到端微调）的差距：任务一预测内容生命周期互动率，端到端持续胜出，且差距随 encoder 从 2B 扩到 8B 收窄但远未消除，说明规模只能部分替代行为监督；任务二自回归预测内容上线前 24 小时的互动强度轨迹，定位"观测行为使内容理解不再提供增量信息"的交叉点。对冷启动与生成式检索（semantic ID 来自冻结编码器）等依赖多模态嵌入的方向，这组量化结论非常有参考价值。
 
 ---
 
-### 5. 当早期离线评估错杀更好的转化模型
+### 3. Learning-Free Attribute Hypergraphs for Relational Retrieval
 
-📄 [arXiv:2612.12107](https://arxiv.org/abs/2612.12107) | 实证方法论文 | Zhe Dong
+📄 [arXiv:2612.15128](https://arxiv.org/abs/2612.15128) | 投稿 IEEE Access | Tsuyoshi Yamashita, Andrew Shin, Kunitake Kaneko
 
-**🗣️ 大白话：** CVR 模型离线对比时，大家习惯拿「最近的点击」来算指标，但这些点击的转化还在路上（delayed feedback）。作者在 Criteo 数据上演了个惨剧：**一个用延迟反馈损失训练的模型，在全部 8 个窗口的成熟损失上都是更优的，但每个窗口结束一天后做对比，它每次都被淘汰**。也就是说，转化延迟不只影响训练，还会让你的离线评估系统性选错模型——这不是 bug，是评估范式的问题。
+**🗣️ 大白话：** GNN 做推荐是标配，但要标注数据、数据一变就要重训。这篇论文的反套路操作是：完全不训练，把物品放进一个超图（超边就是共享的属性值——分类号、申请人、标签、读者等），然后用带重启的随机游走、它的精确单步转移、或者干脆 BM25 来打分。结果在 Goodbooks 图书推荐上比 LightGCN 高了 4.5 个 Recall@20 点，在 Gowalla 上打平。当然也有翻车场景：新论文只通过 500 个词汇连着语料库时（PubMed），GraphSAGE 还是被碾压。
 
-**🔬 专业讲解：** 论文证明近期点击对比天然偏向「在未成熟转化上平均 logit 更低」的模型；IPCW 与标签插值可以消除大部分偏差，但各自在真实数据条件下会失效且残差随流量增长放大。作者提出仅用决策时可得信息的规则：仅当两种校正方法在偏差裕度外一致时才宣布胜者，在 Criteo 7 天标签对比中错误率仅 2.5%（直接对比为 25.0%），且错误只发生在近似平手的模型间；21 周 30 天标签的电商回放中零错误，且比同等安全的插值标签检验平均快 1.4 天做决定。对做 CVR 离线评估流程的同学，这篇直接改变评测 SOP。
-
----
-
-### 6. FUSE：从离散到连续的属性遗忘，保护推荐系统用户隐私
-
-📄 [arXiv:2612.12984](https://arxiv.org/abs/2612.12984) | AAAI 2027 扩展版 | Yuyuan Li, Kaixiang Li, Xiaohua Feng 等
-
-**🗣️ 大白话：** 推荐模型学到的用户向量，可能泄露你的敏感属性（年龄、收入等），攻击者能从向量里「读」出来。现有的「属性遗忘」方法只针对离散属性（比如性别男女），但攻击者其实能回归出连续属性。难点在于：抹掉连续属性不能只破坏「分类可分性」——得让隐式的函数映射也失效，但抹得太狠又会把推荐效果搞砸。FUSE 用统一的几何视角同时处理离散和连续：压制属性诱导的局部几何结构，同时保持推荐排序的底层几何不被扭曲。
-
-**🔬 专业讲解：** 核心观察是离散遗忘方法消除类间可分性对连续属性不充分——对抗者可通过隐式函数映射恢复连续量。FUSE 通过抑制 attribute-induced local geometry 弱化可利用的映射（对应挑战一），并保持原始推荐排序的几何结构以限制表征失真（对应挑战二）。4 个真实数据集上实现了有效的连续属性遗忘，兼容离散遗忘，且在遗忘效果与推荐效用之间取得良好折中。隐私方向推荐研究的重要进展。
+**🔬 专业讲解：** 论文系统研究了 relational retrieval（专利检索、推荐、引文推荐）中的 learning-free 方案：将物品视为超图顶点，共享属性值/交互构成超边，候选排序由三类无训练打分函数完成——带重启的加权随机游走（RWR）、其精确一步转移近似、BM25。实验显示：在 16.4 万条日本专利上，加入申请人/代理人/IPC 超边后 recall@100 内追平监督 GNN；Goodbooks 上一步转移打分超过 LightGCN 4.5 个 Recall@20 点（95% CI 3.7-5.3）；Gowalla 上达 18.5% vs LightGCN 的 18.3%。边界条件也很清晰：当新节点与语料库仅通过弱语义信号（词汇）连接时，监督 GNN 仍有明显优势。对低标注、频繁更新的数据场景很有工程价值。
 
 ---
 
-### 7. Biolab at TREC 2026 RAG：证据准备与生成器选择的交叉实验
+### 4. Geometric Signatures of Compounding Error in Sequential Recommendation
 
-📄 [arXiv:2612.12974](https://arxiv.org/abs/2612.12974) | TREC 工作笔记 | Yun Wang
+📄 [arXiv:2612.14596](https://arxiv.org/abs/2612.14596) | Pervez Shaik
 
-**🗣️ 大白话：** RAG 流水线里，生成前的「证据整理」（比如把文档抽成一堆 claims）能不能弥补一个更弱的生成器？答案：**不能**。无论用哪个生成器，从 claims 写答案都更受欢迎，但证据准备救不了弱模型——GPT-5.6 Terra 直接读文档写的答案，在 119 条叙事里赢了 116 条 Gemma 4 31B 读 claims 写的。不过在有 NIST 评估员 nugget 的 25 条叙事上，「GPT-5.6 Terra + claims」是所有评估 run 里 nugget 覆盖最高的。
+**🗣️ 大白话：** 序列推荐器把推荐结果再喂回输入历史时，一次排序错误会像滚雪球一样影响后面的推荐。这篇论文用微分几何工具给这个"误差滚雪球"画了个像：出错轨迹在隐状态空间里会"抄近道"、绕开模型天然的激活流形，而且邻近的上下文会越走越散（负曲率）。简单说，就是给"模型自我反馈导致崩溃"这件事提供了几何层面的解释框架。
 
-**🔬 专业讲解：** 实验设计为固定检索与重排后的 2×2 交叉（两个生成器 × 两种输入），用 LLM judge 做两两对比；另发现没有单一 judge 在两个接近的对比上都是 order-consistency 最强的。结论对 RAG 系统的「证据工程 vs 模型升级」资源分配决策有直接参考意义：预算优先花在生成器上，claims 提取是锦上添花。
+**🔬 专业讲解：** 论文研究自回归式误差传播对序列推荐器隐状态几何的影响：通过用反事实替代品替换观测序列中的物品，比较"回归观测序列"与"自回归生成"两类延续。在三个 Amazon 类目上发现：自回归延续远离干净轨迹（检索准确率更低）、隐状态路径弯曲能（bending energy）更低、更直、离干净参考状态更远，加上流形绕行比（detour ratio）升高，符合"轨迹横穿激活流形"的解释。方法上，作者将 Ollivier-Ricci 曲率从静态物品邻域扩展到反事实 rollout 端点分布（用最优传输比较分布），得到轨迹级曲率——三个类目上均为负，说明邻近上下文的未来分布趋于发散。为研究自反馈推荐系统的稳定性提供了几何分析工具。
+
+---
+
+### 5. Do Re-ranking Weights Selected on Interaction Logs Respect an Accuracy Budget? Evidence from KuaiRec
+
+📄 [arXiv:2612.13864](https://arxiv.org/abs/2612.13864) | Zhe Dong
+
+**🗣️ 大白话：** 团队常见操作：离线日志上调多样性/校准重排器的权重 λ，只要 NDCG 掉不到 2% 以内就行。这篇论文用 KuaiRec 那个几乎全观测的用户×视频矩阵做了个"测谎"：在其他用户日志上选好的 λ，拿到真实全量反馈里一验，38% 的检查超了预算，23% 直接超了一倍。原因主要是日志低估了精度代价（尤其是重排把列表往长视频方向推的时候）。教训：日志适合比较"大差异"（选基础模型还行），但调 λ 这种"小差异"决策，日志真不太靠得住。
+
+**🔬 专业讲解：** 这是一篇方法论层面的实证研究：在 KuaiRec 近全观测矩阵（1,411 用户 × 3,327 视频）上，对 14 个推荐器组合 MMR / 校准重排，按"NDCG@10 损失不超过 2% 内最大化多样性"的预定义规则选 λ，再在留出用户上验证（100 次随机切分）。结果显示：基于他人日志选的 λ 在 38% 的检查中超预算、23% 超两倍（全观测反馈下仅 20% / 5%）；超标集中在正播放样本训练的 7 个模型的校准重排上（56% vs 0%），机制是日志低估精度代价、特别是重排将列表向长视频偏移时；时长调整标签也只能降到 37%。均匀 1% 采样虽无中位低估但噪声巨大，能较好排序基础模型（NDCG 的 Kendall's τ=0.79）却对重排器 NDCG 效果的符号误判率达 28%。对离线调参实践是很有分量的一盆冷水。
+
+---
+
+### 6. A Text-Attentive GCN for Scholarly Paper Recommendation on the AMiner Citation Network
+
+📄 [arXiv:2612.13931](https://arxiv.org/abs/2612.13931) | Naman Chawla, Rachna Jain
+
+**🗣️ 大白话：** 论文太多读不完，怎么找相关论文？这篇做了一个把"图"和"文"结合的流水线：论文之间用共同作者和引用关系建图（GCN 编码），摘要 TF-IDF 特征过一遍文本注意力分支重新加权，两边融合成论文 embedding，再没有人工标注的情况下用聚类伪标签训练，最后按余弦相似度推荐。在 AMiner 引文网络子集上拿到 MRR 0.902、NDCG 0.927。
+
+**🔬 专业讲解：** 针对无相关性标注的学术推荐场景，论文提出 text-attentive GCN 流水线：以共享作者与引用关系构建论文图，节点特征为摘要 TF-IDF 与文献元数据；GCN 编码图结构，文本注意力分支对摘要词项重加权，双分支融合产出论文 embedding。因语料无 relevance judgements，以聚类派生伪标签做监督训练（验证集准确率 92.2%），推荐按 embedding 余弦相似度排序——同簇即相关的定义下 MRR 0.902、NDCG 0.927、AUCROC 0.882。属于扎实的 label-free 检索工程方案，创新点中等但实用性不错。
 
 ---
 
 ## 📋 其他论文速览
 
-- **Noesis: Enterprise Knowledge Retrieval Without Confabulation**（arXiv:2612.13449）：企业级确定性优先检索系统评测，4B 本地模型通过 125/125 企业认证测试，零幻觉值；多跳基准 85.15% 内容准确率追平 frontier API。
-- **Noesis: Bidirectional Graph-RAG**（arXiv:2608.15919）：Graph-RAG 架构论文，AIMD 并发控制带来 23 倍加速，跨知识库语义路由支持小模型多跳跨域推理。
-- **Noēsis: Deterministic-First Retrieval**（arXiv:2609.07663）：2B 模型在事实完整性上追平 35B，针对数值/时间戳类幻觉的两层上下文 hydration 机制。
-- **GRAM-RR: Generative Rationale Alignment for Multi-Intent Retrieval and Ranking in E-commerce Search**（arXiv:2612.12974）：电商多意图检索排序的生成式 rationale 对齐。
-- **Not Every Workflow Helps**（arXiv:2612.11788）：Agentic RAG 工作流复用的失败模式分析（Workflow Reversal 等），REMEDY-RAG 用「发现-验证-组装」三阶段提升 macro F1 至 50.8。
-- **Let the Reranker Read the Judgment**（arXiv:2612.12193）：法律检索重排器喂 16K 字符长证据片段，21 个数据集 nDCG@10 从 79.40 提到 81.30。
-- **DoZero: Tiny Portuguese Embedding Models**（arXiv:2612.13444）：1.5M-37.5M 参数的巴西葡语嵌入模型族，MoE 编码器 + 双输出视图。
-- **Learning Distance between Mathematical Expressions**（arXiv:2612.12785）：数学表达式间的距离度量学习。
-- **Influence Is Not Support**（arXiv:2612.12552）：反事实检索门控测的是「影响」不是「支持」，500 条 PubMedQA 上的医疗 QA 证据准入研究。
-- **Discourse Boundaries Shape Context Retrieval**（arXiv:2612.12286）：标点和对话模板边界如何改变 LM 从上下文检索信息，机制分析定位到特定 attention-head 通路。
-- **Permission-Aware Answer Caching for the Agentic Web**（arXiv:2612.12256）：带权限感知的语义缓存，防止跨用户答案复用泄漏受限内容。
-- **Inferring GNSS Spoofing Parameters**（arXiv:2612.05667）：从估计器残差序列推断 GNSS 欺骗参数。
-- **A Legion of Unruly Robots!**（arXiv:2612.11779）：蜜罐审计生成式 AI 聊天服务对 robots.txt 的合规情况。
+- **SpreadRAG: Evidence Spread as a Difficulty Axis for Multi-Evidence Retrieval**（arXiv:2612.14861）：提出用"证据分散度"作为多证据检索的难度轴，构建更分层的评测视角
+- **GRIPS: Evidence-grounded RAG for Sustainable Public Procurement**（arXiv:2612.14742）：面向可持续公共采购的证据锚定 RAG 系统
+- **Beyond Hallucinated References: A Benchmark of RAG and Agentic Approaches for Claim Verification**（arXiv:2612.14537）：评测 RAG 与 Agentic 方案做声明核查时的引用幻觉问题
+- **Evaluating Vector Search at Fixed Retrieval Quality: A Cross-Architecture CPU Benchmark of ANN Libraries**（arXiv:2612.14076）：在固定检索质量约束下横向评测 CPU 端 ANN 向量检索库
+- **MaxSim Is Not One Function: LIRK-Bench, a Benchmark of CPU Late-Interaction Kernels for ColBERT-Style Reranking**（arXiv:2612.13986）：ColBERT 式重排的 CPU 晚交互算子基准，MaxSim 实现差异不容忽视
+- **DP-RAG: Dual-Database Document Supply-Chain Poisoning in Retrieval-Augmented Generation**（arXiv:2612.15364）：揭示 RAG 双数据库文档供应链投毒攻击面
+- **Atlas-Patent: Developing a High-Fidelity Search Agent for Patent Practice**（arXiv:2612.15137）：面向专利实务的高保真搜索 Agent
+- **WeMM-Embedding-Omni: Pushing the Embedding Frontier Across Modalities, Tasks, and Scales**（arXiv:2612.15097）：跨模态、跨任务、跨规模的多模态 embedding 全家桶
+- **LoRA Scope: Semantic Change Probing for LoRA Search and Evaluation**（arXiv:2612.14821）：用语义变化探针做 LoRA 模块的搜索与评估
+- **FLEKHS: Flexible Knowledge Harvesting with Human-in-the-Loop for Clinical Applications**（arXiv:2612.14567）：临床场景下的人在回路知识采集
+- **ALEX: Adaptive Legal RAG via Complexity-Aware Routing and Coherence-Driven Evidence Optimization**（arXiv:2612.14550）：按复杂度路由 + 证据一致性优化的法律 RAG
+- **Layout Complexity Does Not Predict Extraction Loss: A Pre-Registered Test of a Routing Signal**（arXiv:2612.14284）：预注册实验证伪"版面复杂度预测抽取损失"这一路由信号
+- **BadCarrier: Exploiting GraphRAG Retrieval Interfaces for Prompt Injection**（arXiv:2612.14246）：利用 GraphRAG 检索接口做提示注入攻击
+- **Mapping Retailer Assortments onto Aid Categories: Multilingual Product Categorisation on the CPU**（arXiv:2612.14018）：面向现金与代金券援助的多语言商品分类
+- **Improving the Improver: Does Recursive Harness Improvement Emerge in Web Search Agents?**（arXiv:2612.14010）：检验网络搜索 Agent 是否会涌现递归自我改进
+- **Async Attention**（arXiv:2612.13771）：异步注意力机制，绕开标准注意力的同步依赖
