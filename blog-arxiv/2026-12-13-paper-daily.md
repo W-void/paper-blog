@@ -3,88 +3,86 @@ title: "【推荐系统 Paper 日报】2026-12-13"
 date: 2026-12-13
 authors: [wangshuli]
 tags: [推荐系统, Paper日报, arxiv]
-km_source: "https://km.sankuai.com/md/2806647197"
+km_source: "https://km.sankuai.com/md/2807342220"
 ---
 
 # 【推荐系统 Paper 日报】2026-12-13
 
 ## 📊 今日概览
 
-今天 arXiv cs.IR 公告的是 12 月 11 日（周五）新收论文，共 18 篇，其中推荐系统强相关 5 篇 + 泛推荐/电商相关 1 篇。本期看点：ClozeRec 用"填空题"思路把 LLM 用户画像的成本打下来了；RoLGaL 直接来自广告平台一线，已上线 10+ 个 CVR 生产模型；网易云音乐把搜索和对话两个 query 世界合成一个 4B 模型。还有一篇金融 signed next-basket 评测的反思文，值得一看。
+arXiv cs.IR 最新公告日期为 12 月 11 日（周五），本次公告共 18 篇论文，其中推荐系统强相关 6 篇（含序列推荐、用户画像、公平性、CVR 预估、电商多模态相关性、音乐搜索查询理解）。本期亮点：网易云音乐用 4B 小模型统一关键词/自然语言两套搜索理解链路，线上 CTR 和延迟双收益；ClozeRec 提出模板填空式用户画像，把 LLM 画像成本砍到脚脖子；还有一篇金融场景的"打脸"式评测研究，值得方法论党细读。
 
 ## 🔥 推荐系统论文深度解读
 
-### 1. Fill in the Blanks: Efficient Cloze-Based User Profiling for Personalized Recommendation
+### 1. One Model, Two Query Worlds: Unifying Keyword and Natural-Language Query Understanding at NetEase Cloud Music
 
-📄 [arXiv:2612.16498](https://arxiv.org/abs/2612.16498) | arXiv preprint | Hongren Wang, Tianjun Wei, Yingpeng Du, Jie Zhang
+📄 [arXiv:2612.16518](https://arxiv.org/abs/2612.16518) | 工业界实践（网易云音乐） | Huiyun Liu, Zhongtian Hua, Cuirong Sun, Hanrui Wang, Zhongqian Xie
 
-**🗣️ 大白话：** 用 LLM 给用户画"用户画像"再做推荐，效果好但太贵——训练要反复 rollout，推理要给百万级用户一个个生成画像。这篇作者的观察很妙：LLM 总结出来的画像其实"只要形式不要语义"，用一套带空格的模板就能覆盖。于是把自由文本画像改造成"填空题"：先用蒸馏得到领域模板库，再用一个轻量 RL 策略给每个用户挑合适的模板子集去填空，不需要 LLM 一个字一个字生成。配合 tree-attention 加速，训练和推理成本都大幅下降，效果还不降反升。
+**🗣️ 大白话：** 网易云音乐以前养了两套人马：主搜索用 BERT 处理短关键词，MusicMind 智能助手用外部大 LLM 处理自然语言请求。这套"双轨制"又贵又不统一。现在他们搞了个自研 4B 小模型 OneModel，一个模型同时干两件事——核心查询解析（意图识别、结构化约束、核心关键词）+ 多路语义扩展。结果：主搜索 CTR 整体 +0.32%（宽泛查询 +3.30%），MusicMind 有效消费率从 28.37% 提到 33.81%，延迟从 1-2 秒砍到 500ms 左右。小模型办成了大模型的事，还省钱。
 
-**🔬 专业讲解：** 提出 ClozeRec，两阶段框架：(1) 从有效自由形式画像中迭代蒸馏出领域感知模板库（cloze blanks）；(2) RL 训练轻量策略为下游推荐选择个性化模板子集。利用模板共享前缀的结构引入 tree-attention rollout 加速训练；推理时直接实例化模板，避免自回归生成和显存带宽开销。实验在标准 benchmark 上既大幅降低算力成本，又超越 SOTA 推荐方法。核心洞见：LLM 画像"form-free 而非 semantic-free"，可被有限模板集覆盖。
-
----
-
-### 2. RoLGaL: Robust Learning for CVR Prediction via Guardrail-Guided Labeling
-
-📄 [arXiv:2612.15876](https://arxiv.org/abs/2612.15876) | AdKDD workshop @ KDD 2026 | Xiaoli Gao, Qiuping Xu, Amir Roshankar, Rong Jin
-
-**🗣️ 大白话：** 广告 CVR 模型天天重训，但点击标签全是坑：误点、延迟归因、系统噪声，脏标签一进来就把稳定的用户偏好覆盖掉，造成"灾难性遗忘"。这篇来自广告平台一线的方案很克制：不直接动线上主目标，而是把"修正后的标签"只喂给一个辅助任务多头里，主校准不受影响、推理零开销。Criteo 数据集 AUC +0.25%，A/B 实验 revenue 指标显著 +0.23%，已经上了 10+ 个生产 CVR 模型——工业界落成色很足。
-
-**🔬 专业讲解：** RoLGaL 组合三项技术：label diffusion（标签扩散）、guardrail-guided correction（护栏引导修正）、multi-head 辅助架构，构建调整标签用于辅助监督。关键设计：调整标签仅用于辅助任务，不替换 serving 目标，保持主 head 校准且推理零延迟。抗噪实验中 1%/5% 噪声下分别拿到 0.31%/0.34% AUC 提升；大规模 A/B 中主 revenue 业务指标显著提升 0.23%，已部署于 10+ 个生产 CVR 模型。
+**🔬 专业讲解：** 论文面对三大挑战：信号不对称（主搜索缺扩展标签、MusicMind 缺消费日志）、跨源数据分布差异、语义合理性与检索效用错位。解法分三层：① 音乐领域持续预训练（CPT）+ 探针引导的课程学习，优先学困难样本、压制疑似噪声标注；② 通过"验证过的宽泛查询扩展合成"和门控消费先验检索，把两套接口桥接到统一 schema；③ 核心创新是 field-isolated GRPO——强化学习更新时只对扩展 token 施加策略梯度，同时对核心解析漂移加惩罚，避免端到端 RL 把兜底的基本盘练崩。这是一个很典型也很有参考价值的"用 RL 做增量优化但不伤核心链路"的工程方案。
 
 ---
 
-### 3. One Model, Two Query Worlds: Unifying Keyword and Natural-Language Query Understanding at NetEase Cloud Music
+### 2. Fill in the Blanks: Efficient Cloze-Based User Profiling for Personalized Recommendation
 
-📄 [arXiv:2612.16518](https://arxiv.org/abs/2612.16518) | arXiv preprint（网易云音乐工业实践）| Huiyun Liu, Zhongtian Sun, Cuirong Sun, Hanrui Wang, Zhongqian Xie
+📄 [arXiv:2612.16498](https://arxiv.org/abs/2612.16498) | Hongren Wang, Tianjun Wei, Yingpeng Du, Jie Zhang
 
-**🗣️ 大白话：** 网易云音乐有两套搜索：主搜索吃短关键词（BERT 流程，改写能力弱），MusicMind 吃自然语言请求（外部大 LLM，延迟高、长尾实体弱）。这篇把两条路统一成一个自托管 4B 生成模型 OneModel，一个 schema 同时干两件事：核心 query 解析（意图、结构化约束、核心词）+ 多路语义扩展。亮点是训练策略：音乐域 CPT + 探针引导的课程学习（优先难样本、压制噪声），再用 field-isolated GRPO 只更新扩展 token、惩罚核心解析漂移，避免 RL 把基本盘搞坏。线上效果：主搜索 CTR +0.32%（宽泛 query +3.3%），MusicMind 有效消费率相对 +19.2%，延迟从 1-2 秒降到 500ms。
+**🗣️ 大白话：** 用 LLM 给用户画像很香，但太贵：RL 训练要反复 rollout，推理时给几百万用户逐个生成画像，token 一个一个往外蹦，成本爆炸。这篇的观察很妙：LLM 写出来的画像本质是"有固定套路"的，完全可以被一套带填空位的模板覆盖。于是 ClozeRec 把画像生成改成了"选模板 + 填空"：先蒸馏出一个领域感知的模板库，再用轻量 RL 策略为每个用户挑个性化模板子集，推理时填空即可，不用自回归生成。效果不减反增，成本大幅下降。
 
-**🔬 专业讲解：** 三大挑战：非对称信号（主搜缺扩展标签、MusicMind 消费日志稀疏）、跨源数据量/难度/噪声差异、语义合理性与检索效用不对齐导致端到端 RL 有损核心解析。OneModel 通过 verified 宽 query 扩展合成与 gated 消费先验检索桥接两个接口；field-isolated GRPO 将策略更新限制在扩展 token 并惩罚核心解析漂移。离线：主搜意图准确率 87.63%→93.20%；扩展消费覆盖 13.68%→19.65%。在线：主搜 CTR +0.32%（约 200ms 延迟预算内），MusicMind 有效消费率 28.37%→33.81%。
+**🔬 专业讲解：** 技术上分两阶段：① 迭代蒸馏，从有效的自由文本画像中提取领域感知模板库，覆盖全部画像属性空间；② RL 训练轻量策略网络做模板选择。效率优化的关键洞见是 cloze 模板共享公共前缀，因此提出 tree-attention rollout 机制做并行生成加速，同时输入更短；推理阶段直接实例化模板，规避自回归生成的高带宽显存通信开销。对百万级用户规模场景，这种"结构化压缩画像空间"的思路比暴力 LLM 生成实用得多，是个工程落地方向的好范例。
 
 ---
 
-### 4. How to Train Your Recommender: Ensuring Long-term Fairness
+### 3. How to Train Your Recommender: Ensuring Long-term Fairness
 
-📄 [arXiv:2612.16045](https://arxiv.org/abs/2612.16045) | arXiv preprint | Tahsin Alamgir Kheya, Thommen George Karimpanal, Mohamed Reda Bouadjenek, Sunil Aryal
+📄 [arXiv:2612.16045](https://arxiv.org/abs/2612.16045) | Tahsin Alamgir Kheya, Thommen George Karimpanal, Mohamed Reda Bouadjenek, Sunil Aryal
 
-**🗣️ 大白话：** 推荐系统会放大偏见大家都知道，但现有公平性方法大多是"静态"的——正则化或重排一次性处理。问题是推荐是个动态反馈循环：用户反复看被偏的推荐，偏的数据又喂回模型，偏见会滚雪球。这篇提出把"时间维度的、类别感知的公平性约束"直接嵌进 RL 推荐器的训练目标里，同时管用户侧和物品类别侧的曝光分布。在 ML100K/ML1M/LastFM1K 上，刻板偏见显著下降，推荐质量不掉。
+**🗣️ 大白话：** 推荐系统的偏见问题大多靠"事后补救"——正则化或者重排一下。但这篇指出：公平性是动态的！用户反复接触带偏见的推荐、曝光分布随反馈循环漂移，偏见会在训练数据里越积越多，模型把它内化后推荐又进一步加剧不公平，形成恶性循环。作者的方案是把"时间维度的类别感知公平性约束"直接编进基于 RL 的推荐器训练目标里，让模型在长期轨迹上主动控制敏感用户群体和商品类目的曝光分布。在 ML100K、ML1M、LastFM1K 上验证：刻板偏见显著下降，推荐质量不掉。
 
-**🔬 专业讲解：** 指出现有时序公平方法仅覆盖 consumer-side 或 provider-side 单侧、且忽略物品类别级偏见。提出 temporal、category-aware 公平约束，在推荐轨迹中随偏见涌现与演化即时缓解，将公平目标集成到 RL 推荐器中，实现对敏感用户组与物品类别曝光模式的显式长期控制。多模型、多数据集评估显示该方法有效降低刻板偏见并保持推荐质量。
+**🔬 专业讲解：** 与现有工作的差异化在于两点：一是时间性（temporal）——显式建模偏见随交互轨迹的累积与发散过程，而非静态快照；二是类别感知（category-aware）——现有 consumer-side / provider-side 公平性方法会忽视某些类目内部的偏见，公平约束太粗。方法把长期公平控制融入 RL 推荐器的奖励/约束设计，实现跨敏感用户群体与商品类目的曝光模式长期显式控制。对做曝光调控、供给侧生态治理的同学，这篇的建模角度值得借鉴。
+
+---
+
+### 4. RoLGaL: Robust Learning for CVR Prediction via Guardrail-Guided Labeling
+
+📄 [arXiv:2612.15876](https://arxiv.org/abs/2612.15876) | AdKDD Workshop @ KDD 2026 | Xiaoli Gao, Qiuping Xu, Amir Roshankar, Rong Jin
+
+**🗣️ 大白话：** 广告 CVR 模型每天/每小时都要更新来追用户行为的漂移，但持续训练有个大坑：标签噪声太多了——误点击、延迟归因、系统 artifact，各种脏标签会把模型学到的稳定用户偏好覆盖掉，灾难性遗忘就来了。RoLGaL 的思路很"外科手术"：不直接改线上主目标，而是用标签扩散 + 护栏引导修正 + 多头辅助架构，构造出一套"修正版标签"专门喂给辅助任务。主头该学的没被污染，辅助头帮表征学得更稳。结果：Criteo 数据集 AUC +0.25%，某头部广告平台 A/B 实验 GMV 相关核心指标显著 +0.23%，推理零开销，已铺到 10+ 个生产 CVR 模型。
+
+**🔬 专业讲解：** 核心设计选择是"辅助监督"而非"替换服务目标"：调整后的标签只用于辅助损失，从而保持主头的校准度（calibration）不被噪声标签侵蚀，同时不增加任何推理延迟。标签扩散（label diffusion）平滑噪声、guardrail-guided correction 对可疑标签做护栏约束修正、multi-head auxiliary architecture 提供额外监督信号。在模拟标签腐蚀实验（1% / 5% 噪声）下分别拿到 0.31% / 0.34% 的 AUC 提升，验证了鲁棒性来源。对广告/转 CV 建模的同学是篇实操性很强的工业界论文。
 
 ---
 
 ### 5. Beyond Asset Recurrence: Transition-Specific Evaluation for Signed Next-Basket Recommendation
 
-📄 [arXiv:2612.16568](https://arxiv.org/abs/2612.16568) | arXiv preprint | Ji-Yuan Lo, Chung-Chi Chen
+📄 [arXiv:2612.16568](https://arxiv.org/abs/2612.16568) | Ji-Yuan Lo, Chung-Chi Chen
 
-**🗣️ 大白话：** 金融推荐里"预测你下一笔交易"有个隐藏陷阱：94%+ 的目标资产是用户已持有过的（entity 复现），但这些资产有近一半要换方向——上次买这次卖。传统 next-basket 评测只看你"推没推中资产"，完全看不出系统是理解了买/卖转换还是只会复读旧动作。这篇用真实券商营业部五天数据做了一次彻底的评测体检：全目标召回排名最高的系统里，有三个在"换向"目标上还不如 Random。结论：signed 推荐应该同时报告全目标/延续/换向召回，加上换向资产检索率和条件方向准确率。
+**🗣️ 大白话：** 这篇是评测方法论上的"打脸"研究。做序列（next-basket）推荐评测时，大家都默认"推荐出用户见过的 item"就算对。但在带符号的金融推荐场景（买和卖都是目标），有个被忽略的事实：item 可以重复出现，但附带的方向会变！作者在一个五天券商-营业部数据集里发现，99.7% 的目标资产都是用户之前见过的，但其中 44.85% 的目标资产方向发生翻转（上次买这次卖）。而按传统"全目标"指标排名前四的系统里，有三个在"方向切换"目标上还不如随机猜——它们只是会复读老 item，根本没学方向。
 
-**🔬 专业讲解：** 在五天 broker-branch 队列中，99.70% 目标为已见资产，其中 44.85% 的最近记录方向发生翻转。十个系统的 all-target 与 switch-target signed recall 排名差异显著（Kendall's τ=-.200，entity-bootstrap 95% CI [-.333,-.111]）；all-target 最强四系统中三个在 switch 上低于 Random。retrieval-direction 分解表明缺陷主要发生在检索到换向资产之后的 side 判定阶段。提出 signed 推荐评测应联合报告 all-target、continuation、switch recall 及 switch-asset 检索与条件方向准确率。
+**🔬 专业讲解：** 论文把 signed recommendation 评测拆解为"检索-方向"两阶段分解（retrieval–direction decomposition），证明强系统的失败主要发生在已检索出切换资产后的方向判定阶段。实验非常扎实：全目标 vs 切换目标 signed recall 排名差异显著（Kendall's τ = -0.200，entity-bootstrap 95% CI [-0.333, -0.111]）。作者倡议 signed recommendation 应同时报告：全目标 / 延续 / 切换 recall，加上切换资产检索率和条件方向准确率。虽然场景偏金融，但对任何做"next-item 评测是否真在考方向/意图"的人都是一记警钟——你的指标可能在奖励复读机。
 
 ---
 
 ### 6. Let the Weak Judge: Annotation-Free Process Rewards for Multimodal E-commerce Relevance
 
-📄 [arXiv:2612.16666](https://arxiv.org/abs/2612.16666) | arXiv preprint | Hongjie Zheng, Jiahao Chao, Zhiqiang Liu, Yan Shao, Jilong Wang, Shi Qiu, Yang Luo, Ping Yi
+📄 [arXiv:2612.16666](https://arxiv.org/abs/2612.16666) | Hongjie Zheng, Jiahao Chao, Zhiqiang Liu, Yan Shao, Jilong Wang, Shi Qiu, Yang Luo, Ping Yi
 
-**🗣️ 大白话：** 电商多模态相关性判断用 GRPO 做强化学习，标签空间小的时候模型会"耍嘴皮子"——编出一条看起来通顺的推理链硬凑到目标标签上，其实没有跨模态证据支撑。过程奖励模型（PRM）理论上能治，但需要人工标注每一步打分，贵且容易对新样本打分失准。这篇 WISE-GRPO 的思路很聪明：把 policy 已生成的推理前缀留下、遮住答案，让一组"弱模型委员会"接着往下写——只有前缀里的证据足以让委员会恢复出真标签时才给奖励。零人工步级标注，8 个实验设置全部拿第一。
+**🗣️ 大白话：** 用 GRPO 训多模态模型做电商相关性判断（图文匹配打标签）时，标签空间小，模型会走捷径——编出"听起来很有道理"的跨模态关联强行凑到目标标签上，实际上没有证据链。过程奖励模型（PRM）理论上能治，但通常要昂贵的步骤级人工标注。WISE-GRPO 的招数很聪明：把每步推理的前缀里藏着答案遮掉，让一个"弱模型陪审团"独立地从剩余推理继续往下推——如果前缀里的证据足以让弱模型恢复出真实标签，这个前缀就得分。不需要任何步骤级标注，奖励直接对齐"证据可恢复性"。
 
-**🔬 专业讲解：** 提出基于 evidence recoverability 的免标注过程奖励：每步遮蔽 policy 答案，独立弱模型委员会从推理前缀续写，仅当委员会可恢复 ground-truth 标签时奖励该前缀；answer-first policy + think-first evaluator 防答案泄漏，渐进权重强调任务末端的整合决策。四个电商 benchmark、两个多模态 backbone 上 8/8 设置取得最优，比 outcome-only GRPO 提升 +1.5~+4.8 accuracy 点，且奖励追踪证据而非表面形式、减少 forced-association 行为。
-
----
+**🔬 专业讲解：** 架构细节有三板斧：answer-first policy + think-first evaluator 防止答案泄漏；progressive weights 对任务模板末端的整合性决策加权；弱模型委员会（weak-model committee）提供分布外更稳的评估。四个电商基准 × 两个多模态 backbone 共 8 个设置全部拿下 SOTA，比 outcome-only GRPO 提升 +1.5~+4.8 个准确率点。分析显示奖励确实追踪证据本身而非表面形式，forced-association 行为显著下降。对做电商相关性、内容理解 + RL 的团队，这是一条不用标注就能上 PRM 的路。
 
 ## 📋 其他论文速览
 
-- **Can Coding Agents Build Search Engines?**（arXiv:2612.16984）：大规模评测编码 Agent 能否从零构建完整搜索引擎，43 页长文，Bing 团队出品
-- **MatScout: Evidence-Grounded Materials Property Extraction from Scientific Literature**（arXiv:2612.16907）：证据接地的材料属性抽取，面向科学文献的检索式抽取管线
-- **What Gets Lost in a Handoff? Query Awareness and Information Reuse Across Questions**（arXiv:2612.16320）：多轮问答中 query 交接时的上下文丢失问题，ECIR 2027 short paper
-- **Sycophancy or Information Extraction? Evidence from Real-world Human-GAI Interactions**（arXiv:2612.15546）：真实人机交互数据中区分"谄媚"与"信息抽取"
-- **MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search**（arXiv:2612.17347）：多图视觉中心的 Agentic 搜索 benchmark，数据集即将开源
-- **Retrieving Surgical Experience: Video Foundation Models for Similar-Case Robotic Surgical Assistance**（arXiv:2612.16177）：视频基础模型做相似手术案例检索，辅助机器人手术
-- **EpiParamAgent: Automating Systematic Reviews of Epidemiological Parameters**（arXiv:2612.16120）：自动化流行病学参数系统综述
-- **A Four-Layer Neurosymbolic Hyperontology Architecture for Local RAG**（arXiv:2612.16054）：本地 RAG 的四层神经符号超本体架构，附可复现 Colab
-- **GitHubAD: A Full-History Test Collection for Tracing Vulnerabilities to Their Fixing Commits**（arXiv:2612.16034）：漏洞-修复 commit 追踪的全历史测试集，ECIR 2027 Resource Track
-- **The Occupancy Curve: Why Note-Placement Accuracy Depends on How Full the Folder Already Is**（arXiv:2612.15573）：笔记放置准确率与文件夹已满程度的"占用曲线"
-- **VAIA Finance Readiness Benchmark**（arXiv:2612.15526）：企业金融与可持续性领域的 AI 就绪度评测框架
-- **SwiftMem: Towards Lightweight and Efficient Memory for LLM Agents**（arXiv:2612.15525）：面向 LLM Agent 的轻量高效记忆机制
+- **Can Coding Agents Build Search Engines?**（arXiv:2612.16984）：让编码智能体端到端搭搜索引擎，43 页长文，系统考察 agent 在搜索系统构建上的能力边界。
+- **MatScout**（arXiv:2612.16907）：从科学文献中做证据接地的材料属性抽取。
+- **What Gets Lost in a Handoff? Query Awareness and Information Reuse Across Questions**（arXiv:2612.16320）：ECIR 2027 短文，研究多轮对话检索中系统交接时查询感知与信息复用的丢失。
+- **Sycophancy or Information Extraction? Evidence from Real-world Human-GAI Interactions**（arXiv:2612.15546）：用真实人机交互数据区分 LLM 的"谄媚"与"信息抽取"两种行为。
+- **MI-MMSearch**（arXiv:2612.17347）：多图中心的多模态智能体搜索基准。
+- **Retrieving Surgical Experience**（arXiv:2612.16177）：视频基础模型用于机器人手术的相似案例检索。
+- **EpiParamAgent**（arXiv:2612.16120）：自动化流行病学参数的系统综述。
+- **A Four-Layer Neurosymbolic Hyperontology Architecture**（arXiv:2612.16054）：本地 RAG 的四层神经符号本体架构。
+- **GitHubAD**（arXiv:2612.16034）：ECIR 2027 资源赛道，全历史漏洞-修复提交测试集。
+- **The Occupancy Curve**（arXiv:2612.15573）：笔记放置准确率与文件夹占用率的关系研究。
+- **VAIA Finance Readiness Benchmark**（arXiv:2612.15526）：企业财务与可持续发展领域的综合评测框架。
+- **SwiftMem**（arXiv:2612.15525）：面向 LLM Agent 的轻量高效记忆机制。
