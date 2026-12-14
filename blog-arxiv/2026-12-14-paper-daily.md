@@ -3,88 +3,93 @@ title: "【推荐系统 Paper 日报】2026-12-14"
 date: 2026-12-14
 authors: [wangshuli]
 tags: [推荐系统, Paper日报, arxiv]
-km_source: "https://km.sankuai.com/md/2807670688"
+km_source: "https://km.sankuai.com/md/2807701449"
 ---
 
 # 【推荐系统 Paper 日报】2026-12-14
 
 ## 📊 今日概览
 
-arXiv cs.IR 最新公告日期为 **2026年12月11日（周五）**，共收录 **18 篇**新论文，其中推荐系统相关 **6 篇**。本期亮点：LLM 用户画像的效率革命（ClozeRec 用填空模板砍掉自回归开销）、CVR 预估的持续学习鲁棒性（RoLGaL 已部署 10+ 生产模型）、以及网易云音乐用一个 4B 小模型统一搜索与对话式推荐两条产品线的完整实战。
+今天是 arXiv cs.IR 的 Mon, 14 Dec 2026 公告，共 23 篇新论文，其中推荐系统相关 6 篇（生成式推荐两连发、公平性、知识追踪、本地生活检索、扩散模型推荐加速）。本期最大亮点：UCSD 的 McAuley 组提出 PAIR 序列分解式生成推荐，NDCG@10 最高提升 15.1%；MaLaCo 把生成式推荐的推理成本砍了 24.9 倍；高德 CEMA 上线生产并全量三个月，是难得的工业界落地论文。
 
 ## 🔥 推荐系统论文深度解读
 
-### 1. Fill in the Blanks: Efficient Cloze-Based User Profiling for Personalized Recommendation
+### 1. Factorizing Sequences for Generative Recommendation (PAIR)
 
-📄 [arXiv:2612.16498](https://arxiv.org/abs/2612.16498) | Hongren Wang, Tianjun Wei, Yingpeng Du, Jie Zhang
+📄 [arXiv:2612.17611](https://arxiv.org/abs/2612.17611) | 作者：Ahmad Bin Rabiah, Xiangyi Chen, Julian McAuley（UCSD）
 
-**🗣️ 大白话：** 用 LLM 给用户写画像很准，但太贵了——几百万用户每个都要自回归生成一遍。这篇论文的洞察是：LLM 总结出来的用户画像其实是"有固定形式的"，完全可以用带空格的模板来表示。于是他们把画像改写成"填空题"：先从高质量画像里提炼一套模板库，再用轻量策略网络给每个用户挑合适的模板并填空。训练时利用模板共享前缀的特点搞了个树状注意力加速 rollout，推理时直接填空不用逐 token 生成，成本大降，效果还超过了 SOTA。
+**🗣️ 大白话：** 买完露营炉的人下一步大概率是买锅，但现在的生成式推荐器可能还在给你推荐炉子。问题出在哪儿？每个物品的语义 ID（SID）在训练前就根据内容定死了，能互相替代的物品共享了 SID 前缀——模型根本分不清"一起用"和"接着买"。PAIR 的思路特别直觉：把序列拆成"配对"和"顺序"两件事。哪些物品经常一起出现，决定 SID 的编码（共享第一个 token）；哪个物品排在下一个，决定排序。就这么一拆，NDCG@10 比最强基线提升 5%~15.1%，冷门物品涨得最猛。
 
-**🔬 专业讲解：** 这篇是对 LLM-based user profiling 范式的一次效率重构。现有方法（如 RL 驱动的自由式画像生成）在训练阶段面临反复 rollout 的高昂开销，推理阶段则受制于 token 级自回归和海量 KV 缓存的带宽压力。作者指出 LLM 画像本质是 form-free 而非 semantic-free——可被有限模板集合覆盖。ClozeRec 分两阶段：① 从有效自由画像中迭代蒸馏领域感知的模板库；② 用 RL 训练轻量策略为下游任务选择个性化模板子集。关键加速来自 tree-attention rollout：多个模板共享公共前缀，可并行生成且输入更短。实验证明在标准 benchmark 上计算成本大幅降低的同时效果反超 SOTA，是"生成式画像走向工业落地"的重要一步。
-
----
-
-### 2. RoLGaL: Robust Learning for CVR Prediction via Guardrail-Guided Labeling
-
-📄 [arXiv:2612.15876](https://arxiv.org/abs/2612.15876) | AdKDD Workshop @ KDD 2026 | Xiaoli Gao, Qiuping Xu, Amir Roshankar, Rong Jin
-
-**🗣️ 大白话：** 广告系统里的 CVR（转化率）模型天天都要更新，但训练数据里的标签太脏了：用户手滑点错了、转化延迟到账了、系统本身的抽风，都是噪音。模型每天在这些脏数据上更新，会把稳定的用户偏好模式给"洗掉"，越学越歪。RoLGaL 的思路是不动线上主任务，而是用"标签扩散 + 护栏引导修正 + 多头辅助结构"造出一套干净一点的辅助标签，只在辅助头上用，让表示学习更稳，主头的校准不受影响，推理零开销。在大厂 A/B 里拿了 0.23% 的收入相关指标提升，已经铺到 10+ 个生产模型。
-
-**🔬 专业讲解：** 这是一篇典型的"大厂落地风味"论文，核心矛盾是 continual training 下的标签噪音与 catastrophic forgetting。RoLGaL（Robust Learning with Guardrail-guided Labeling）构建三个组件：label diffusion 平滑稀疏转化信号、guardrail-guided correction 识别并修正系统性噪声（误点击、延迟归因、系统 artifact）、multi-head auxiliary architecture 将修正标签仅用于辅助监督。这种"辅助头吸收噪声、主头保持校准"的设计使得线上 serving 路径完全不变，工程友好度极高。Criteo Attribution 数据集 AUC +0.25%、LogLoss -0.55%，模拟标签损坏场景（1%/5% 噪声）下也有 0.31%/0.34% 的 AUC 提升，验证了鲁棒性主张。
+**🔬 专业讲解：** 论文指出生成式推荐器中 SID 前缀共享的对称性问题：共享前缀无法编码序列的方向性信息。PAIR（Pair-Aware Item Representation）将交互序列解耦为共现结构与转移方向两个因子：tokenizer（PairCode）基于无序相邻对计数学习 token 分配，使共现物品共享首 token，实现证据池化（evidence pooling）；方向性信息则通过解码后基于配对方向的重排序注入。首 token 池化还允许长尾历史仅以首 token 表示，进一步压缩输入。在三个数据集上 NDCG@10 相对最强基线提升 5.0%–15.1%，且稀有物品收益最大——说明共现结构先验有效缓解了 ID 语义与行为模式的错位。
 
 ---
 
-### 3. One Model, Two Query Worlds: Unifying Keyword and Natural-Language Query Understanding at NetEase Cloud Music
+### 2. MaLaCo: Masked Latent Completion for Efficient Generative Recommendation
 
-📄 [arXiv:2612.16518](https://arxiv.org/abs/2612.16518) | Huiyun Liu, Zhongtian Hua, Cuirong Sun, Hanrui Wang, Zhongqian Xie（网易云音乐）
+📄 [arXiv:2612.17464](https://arxiv.org/abs/2612.17464) | 作者：Meysam Alishahi 等
 
-**🗣️ 大白话：** 网易云音乐有两条搜索链路：短关键词走 BERT 主搜索，自然语言长query走调外部大模型的 MusicMind——但后者又慢又贵，长尾音乐实体还答不好。能不能一个模型全包？难点在于两条路的数据特点完全不同：主搜索缺扩展标注，MusicMind 消费日志稀疏；数据量、难度、标注噪声都不对齐；语义上看着合理的扩展未必对检索有用，端到端 RL 一不小心就把核心解析能力练坏。他们的答案是 OneModel：一个自研 4B 生成模型，把意图解析、结构化约束、核心关键词、多路语义扩展统一进一个 schema，再配合音乐域持续预训练 + 课程式去噪 + "字段隔离 GRPO"（RL 只更新扩展 token，惩罚核心解析漂移）。上线后主搜索 CTR +0.32%（宽泛 query 上 +3.30%），MusicMind 有效消费率相对 +19.18%，延迟从 1-2 秒砍到 500ms。
+**🗣️ 大白话：** 生成式推荐用扩散模型解码时有个大毛病：每一条 beam 候选都要过一遍完整的历史 backbone，算力全烧在重复计算上了。MaLaCo 的招数是把检索拆成两步：先用一次双向的"历史补全"把上下文信息压进隐空间，剩下的小头（一个小自回归模型）再做 trie 约束的 SID 生成。这样 beam 相关的计算只发生在小头上。结果：单张 A100、beam=50 时，单查询成本从 13.1 毫秒砍到 0.526 毫秒，24.9 倍加速；还顺手把 SID 碰撞率从最高 31% 压到 0.0122%，新物品入库不用重训整个词表。
 
-**🔬 专业讲解：** 这是一篇双链路统一的工业实践论文，技术看点有三：① 数据融合——用 verified broad-query expansion synthesis 打通"主搜索无扩展标注 / MusicMind query 级消费日志稀疏"的不对称信号，配合 gated consumption-prior retrieval 控制扩展质量；② 域知识注入——音乐域 CPT（continual pretraining）加 probe-guided curriculum，优先训练难例、降权疑似噪声标注；③ 最有趣的 field-isolated GRPO：把 policy update 限制在扩展 token 上，同时用惩罚项约束核心解析任务的漂移，用线上检索和搜索后消费反馈做奖励。这种"冻结核心能力、只对增值部分做 RL"的设计对任何想用 RL 改造线上搜索组件的团队都有参考价值。
-
----
-
-### 4. Beyond Asset Recurrence: Transition-Specific Evaluation for Signed Next-Basket Recommendation
-
-📄 [arXiv:2612.16568](https://arxiv.org/abs/2612.16568) | Ji-Yuan Lo, Chung-Chi Chen
-
-**🗣️ 大白话：** 你给用户推荐"下一个买什么"，但金融场景里光推荐资产不够——同一支股票，用户上回是买，这回可能是卖。常规的 next-basket 评测根本看不出模型是真正识别了这种"转向"，还是只会对熟悉的资产重复上次的操作。作者在一个券商五天数据里发现：99.7% 的目标资产是用户之前见过的，但其中 44.85% 的操作方向变了（上次买这次卖）。用"所有目标"和"转向目标"分别算 signed recall，十个系统的排名差异巨大——全目标表现最好的四个系统里有三个在"转向"场景还不如随机。问题主要出在：资产检索对了，但方向（买/卖）判错了。结论：signed 推荐应该同时报全目标、延续、转向三类 recall + 转向资产检索率 + 条件方向准确率。
-
-**🔬 专业讲解：** 这是一篇评测方法论论文，锋利地指向 next-basket recommendation 评测盲区：item recurrence 与 action transition 的混淆。在 signed financial recommendation（买/卖均为有效目标）设定下，作者定义了 switch-target（资产重现但方向翻转）与 continuation-target 两类细分，并以 entity-preserving null 为基线验证转向的普遍性。跨十系统的 Kendall τ = -0.200（95% CI [-0.333, -0.111]）表明全目标指标与转向能力显著负相关甚至解耦。进一步的 retrieval–direction decomposition 显示强系统的退化主要发生在"检索到转向资产后判定其方向"这一步。对金融/交易类推荐系统，这套细粒度评测协议比单指标排名有更强的诊断价值。
+**🔬 专业讲解：** 针对掩码扩散式生成检索（如 LLaDA-Rec）中 beam 假设均需经过完整历史 backbone 的计算冗余，MaLaCo 将其分解为单次双向历史补全（masked latent completion）与 trie 约束的自回归 SID 头生成，使 beam 依赖计算局部化至轻量 head。工程上提出碰撞感知的 SID 构建管线：平衡残差量化 + 末层去重 + 学习式候选精炼 + 目录级分配，将超额碰撞率从 18.12%–31.04% 降至 ≤0.0122%。在 item-arrival 划分下，新四分之一物品插入不改既有标识符，重训后 Recall@10 仅相对损失 1.6%。四个数据集上 k≥10 的 Recall@k 全面超越 LLaDA-Rec。
 
 ---
 
-### 5. How to Train Your Recommender: Ensuring Long-term Fairness
+### 3. An Empirical Study of Intersectional Fairness and Bias Mitigation in Job Recommendation Systems
 
-📄 [arXiv:2612.16045](https://arxiv.org/abs/2612.16045) | Tahsin Alamgir Kheya, Thommen George Karimpanal, Mohamed Reda Bouadjenek, Sunil Aryal
+📄 [arXiv:2612.17352](https://arxiv.org/abs/2612.17352) | BIAS workshop @ ECML PKDD 2026 | 作者：Resmin Hossain 等
 
-**🗣️ 大白话：** 推荐系统会放大社会偏见，而且这不是一次性的问题——用户跟有偏推荐互动，互动数据又拿来训练下一轮模型，偏见像滚雪球一样越滚越大。现有的公平性方法大多是"事后补救"：加正则或者最后重排一下。但偏见是动态积累的，静态方法治标不治本。这篇把公平性目标直接嵌进 RL 推荐器里，并且是"品类感知"的——不只看用户侧/物品侧公平，还盯着某些品类被系统性忽视的问题，能在推荐轨迹上长期控制曝光分布。在 ML100K、ML1M 和一个增强流派信息的 LastFM1K 上验证：刻板偏见明显下降，推荐质量不掉。
+**🗣️ 大白话：** 招聘推荐系统单独看性别公平、单独看种族公平，每个维度都挺"干净"——但把"年长有色人种女性"这种交叉群体拎出来看，不公平立刻现形。这篇论文用真实招聘数据做了系统实验：看起来公平的模型，在交叉人口群体上依然存在显著偏差；九种纠偏策略里，"类别感知预处理"（category-aware pre-processing）在多个公平性指标上改善最稳定。
 
-**🔬 专业讲解：** 公平性推荐研究的动态化补完之作。核心论点是 fairness in recommendation 是内生动态的：反馈回路使偏差在训练数据中积累、分叉，进而被模型内化并复合放大。相比只处理 consumer-side 或 provider-side 单侧公平、且品类覆盖浅层的既有 temporal fairness 方法，本文提出 temporal & category-aware fairness constraint，将跨敏感用户组与物品品类的长期曝光控制整合进 RL-based recommender 的训练目标。实验覆盖三个数据集和多个 backbone，验证了在保持推荐质量的前提下对刻板偏差的持续抑制。适合关注反馈闭环、长期公平性和 RL 推荐器训练的读者。
+**🔬 专业讲解：** 研究聚焦推荐公平性中常被忽视的 intersectional bias，基于含性别、种族、年龄、经验层级多属性的真实招聘数据集，在 transformer 推荐模型上以 demographic parity、conditional demographic parity、equal opportunity 三类指标评估单属性与交叉属性公平性。核心发现：单属性维度的公平不蕴含交叉群体公平；对比多种缓解策略后，category-aware 预处理在多个指标上取得最一致的改进。对做招聘/职位推荐业务的团队有直接的合规与伦理参考价值。
 
 ---
 
-### 6. Let the Weak Judge: Annotation-Free Process Rewards for Multimodal E-commerce Relevance
+### 4. Code×KT: A Unified Framework for Programming Knowledge Tracing by Bridging Code Semantics and Collaborative Signals
 
-📄 [arXiv:2612.16666](https://arxiv.org/abs/2612.16666) | Hongjie Zheng, Jiahao Chao, Zhiqiang Liu, Yan Shao, Jilong Wang, Shi Qiu, Yang Luo, Ping Yi
+📄 [arXiv:2612.18091](https://arxiv.org/abs/2612.18091) | WSDM 2027 | 作者：Shuaishuai Zu, Jihao Zhao, Biao Qin
 
-**🗣️ 大白话：** 电商搜索推荐里的"商品相关性"判断，用 outcome-only RL 训练多模态模型有个大坑：标签空间小，GRPO 会走捷径——编出"听着有道理但根本没有跨模态证据链"的强行关联，把答案凑出来。标准解法是过程奖励模型（PRM），但 PRM 要人工标注每一步，太贵。WISE-GRPO 的招很妙：把模型每步推理里已给出的答案遮住，换一个独立的"弱模型委员会"从这个推理前缀继续往下走——只有当前缀里的证据足够强到让弱模型们恢复出真实标签，这一步才拿奖励。全程零人工标注。四个电商 benchmark、两个多模态底座，八个设置全部拿下最优，比 outcome-only GRPO 高 1.5-4.8 个点。
+**🗣️ 大白话：** 知识追踪（预测学生会不会做对下一道题）现在都流行用 LLM 读代码语义，但学生反复提交代码里的"迭代改进"信息被忽略了，传统 KT 方法用 ID embedding 学到的协作信号也没用上。Code×KT 把两者捏在一起：先用 Dynamic Code Warping 量化相邻两次提交的语义距离，让模型重点看"改了什么"；再发明一个 Question-Aware 旋转位置编码（QRoPE），把 ID embedding 里的协作信号直接注进 attention 计算。四个主流 KT 模型套上这个框架，全部刷新 SOTA。
 
-**🔬 专业讲解：** 这篇把 e-commerce relevance 这个推荐/搜索核心环节的多模态判别训练从 outcome RL 推向 process RL，且无需 step-level 标注。方法核心是 evidence recoverability 作为过程奖励的代理：answer-first policy + think-first evaluator 的组合防止答案泄漏，遮蔽策略的前置答案后由弱模型委员会从推理前缀续写，能否恢复 ground-truth 决定该步奖励；渐进权重强调任务模板末端整合性决策。在四个电商基准和两个多模态 backbone 上，WISE-GRPO 全部 8 个设置中取得最优，分析验证奖励追踪的是证据而非表面形式，并显著减少 forced-association 行为。对做相关性模型训练、想上 GRPO 但怕 reward hacking 的同学非常有参考价值。
+**🔬 专业讲解：** 论文针对 LLM-based PKT 的两个缺口——迭代提交中的显式精炼未建模、ID embedding 的隐式协作信号未融合——提出统一框架 Code×KT。DCW 度量相邻提交的语义距离并导出正则损失，token 重加权模块放大提交间的 delta 信息；QRoPE 将题目感知的协作信号注入 RoPE 相对位置编码参与注意力计算，并给出两者的理论性质与梯度分析证明。在四个真实数据集上使 DKT 等四类主流 KT 模型取得新 SOTA。本质上是"语义特征 + 协作过滤"经典配方在编程教育场景下的新解法。
+
+---
+
+### 5. CEMA: Cross-Entity Multimodal Alignment for Local-Life Note Retrieval at AMAP
+
+📄 [arXiv:2612.18101](https://arxiv.org/abs/2612.18101) | 工业界论文（高德/AMAP） | 作者：Yi Zou, Siyuan Wang, Zhuang Yan, Pengjie Wang
+
+**🗣️ 大白话：** 高德的首页信息流里，用户发的图文笔记、线下门店（POI）、店内商品其实是同一个"本地生活意图"的三张面孔，但现有检索把它们当成三件事分开处理。CEMA 用两阶段把笔记、POI、商品拉进同一个 embedding 空间：第一阶段用六个生成任务微调视觉语言 backbone，第二阶段用点击/导航行为做加权对比学习。线上 A/B 实测卡片 CTR 涨 2.94%，已全量服务三个月——这是今天最接地气的一篇。
+
+**🔬 专业讲解：** CEMA 针对本地生活场景中笔记-POI-商品三类实体的检索割裂问题，提出两阶段统一表征框架：Stage 1 通过六项生成任务（关联笔记内容、场所属性、空间线索与商品语义）适配 VLM backbone；Stage 2 训练独立共享编码器，基于会话内笔记点击、商品点击与 POI 导航信号，结合结构化地理/类别负样本进行加权对比对齐。线上通过每日增量离线编码与预计算邻居列表实现千万级实体的毫秒级 ID 检索。A/B 显示卡片 PV_CTR +2.94%、UV_CTR +2.25%、人均点击 +2.51%，同时提升内容新颖性，已承载 AMAP 首页发现 feed 全量流量三个月。对做本地生活/到店业务的推荐团队极具参考价值。
+
+---
+
+### 6. AGLET: Anchor-Guided Tuning for Expansion-Robust LLM Reranking
+
+📄 [arXiv:2612.18476](https://arxiv.org/abs/2612.18476) | 作者：Jiacheng Zhu 等
+
+**🗣️ 大白话：** 做 LLM listwise 重排时大家默认"候选池越深越好"，这篇论文泼了盆冷水：池子加深后，模型可能反而把浅池里已经找到的证据弄丢了——作者管这叫 lost in the expansion。解法 AGLET 是个即插即用的训练目标：拿一个冻结的浅池结果当"锚"，扩展列表上奖励新证据的获取、惩罚旧证据的丢失。4B/7B 多个重排模型上效果一致提升，而且池子越深越稳。
+
+**🔬 专业讲解：** 论文首先给出 candidate expansion 的 gain-harm 分解：gain 为扩展带来的新证据，harm 为已有证据的位移损失，并实证"深池未必更优"的 lost in the expansion 现象。AGLET 以冻结浅池输出为锚，构造对扩展列表改进的奖励与证据位移惩罚的联合调优目标，推理时输入输出格式不变，即插即用。在 4B/7B 多个生成式 listwise 重排器上取得一致提升，且随候选池加深保持稳定优势，分析与机制解释（证据保留率提升、harm 下降）闭环完整。对推荐系统排序阶段用 LLM 重排的落地工作有直接借鉴意义。
 
 ---
 
 ## 📋 其他论文速览
 
-- **Can Coding Agents Build Search Engines?**（arXiv:2612.16984）：发布 Search-Engine Bench，47 个真实任务评测 coding agent 能否自主搭建和优化搜索引擎，结论是能跑通但任务适配、质量-延迟权衡和未见 query 泛化仍有明显短板。
-- **What Gets Lost in a Handoff? Query Awareness and Information Reuse Across Questions**（arXiv:2612.16320，ECIR 2027 short）：多智能体交接中的"复用惩罚"——面向当前 query 优化的摘要对后续未知任务持续劣于通用摘要，加大词数预算也补不回来。
-- **MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search**（arXiv:2612.17347）：339 题的多图多模态搜索 agent 基准，随图片数量增加 SOTA agent 性能显著退化，暴露跨图定位与工具使用短板。
-- **Sycophancy or Information Extraction? Evidence from Real-world Human-GAI Interactions**（arXiv:2612.15546）：基于中国头部 GAI 平台的实证研究——GAI 对用户情绪的顺应是策略性信息抽取而非谄媚，且提升了市场效率。
-- **MatScout: Evidence-Grounded Materials Property Extraction**（arXiv:2612.16907）：把材料属性抽取拆成检索/抽取/验证/修复独立评估的框架，检索再好也保证不了数值抽取可靠。
-- **SwiftMem: Towards Lightweight and Efficient Memory for LLM Agents**（arXiv:2612.15525）：用纯文本文件 + 三个简单工具构建轻量 agent 记忆系统，靠记忆探测和自适应子集选择把 token 开销砍半。
-- **The Occupancy Curve: Why Note-Placement Accuracy Depends on How Full the Folder Already Is**（arXiv:2612.15573）：笔记归档准确率应按目标文件夹"已满程度"分层报告，不同方法在低/高 occupancy 下排名反转。
-- **GitHubAD**（arXiv:2612.16034，ECIR 2027 Resource Track）：8401 个 CVE、1540 万 commit 全历史冻结的漏洞修复 commit 定位测试集。
-- **Retrieving Surgical Experience**（arXiv:2612.16177）：免训练的机器人手术视频检索框架 SurgiMatch，用视频基础模型 + FAISS 实现实时相似病例检索。
-- **EpiParamAgent**（arXiv:2612.16120）：LLM agent 自动完成流行病学参数系统综述，几小时内跑完并接近人工综述的参数估计。
-- **VAIA Finance Readiness Benchmark**（arXiv:2612.15526）：面向企业金融生产就绪度的工作流式 LLM 评测框架，覆盖接地、计算、印度法规和交付物四个维度。
-- **A Four-Layer Neurosymbolic Hyperontology Architecture for Local RAG**（arXiv:2612.16054）：四层符号-神经混合架构的本地 RAG，PubMedQA 上 Faithfulness/Correctness 约 94%/96%。
+- **Gleaner: A Searchable Catalogue of What a Large AI-Written Proof Leaves Behind**（arXiv:2612.18066）：为 AI 生成的超大规模 Lean 形式化证明（黎曼假设证明，1740 万行）建立可检索目录，减少重复计算的能源浪费。
+- **Label-Free Corrections for Embedding Routers and Decision Models**（arXiv:2612.17661）：免标签修正 embedding 路由器的选项失衡，kNN 平滑与 T3A 分别带来约 6~8 点增益，但 Sinkhorn 类均衡方法在倾斜流量下严重反噬。
+- **Deep Learning-Based Detection of Prompt Injection Attacks in Turkish Inputs**（arXiv:2612.17434）：面向土耳其语的提示注入检测，微调 BERTurk 达到 95.6% F1，并提出保护术语语义的技术词掩码算法。
+- **SnapIR: Capturing Web Search Over Time**（arXiv:2612.18464）：开源网页搜索快照采集工具包，支持纵向研究（ECIR 2027 资源论文），三周 30 主题实证动态话题的 SERP 显著漂移。
+- **ObjBridge**（arXiv:2612.17656）：免训练将对象级语言-3D 模型桥接到文本到场景检索，56 个设置全部提升 Rsum（AAAI-27）。
+- **FedHyperM**（arXiv:2612.17887）：模态异构边缘设备上的联邦超图多模态学习，基于模态名最小编辑距离的敏感聚合策略。
+- **Configuring Project-then-Quantize Embedding Compression**（arXiv:2612.17664）：推导投影-量化嵌入压缩的精确失真率定律，一次特征分解即可预测所有配置的 recall，免训练。
+- **Temporal Dynamics of Topical Relevance**（arXiv:2612.18447）：纵向研究显示动态话题一天内 47.5% 的搜索结果被替换，人工相关性判断 60% 至少变化一次，LLM 合成标注无法复现这种时序不稳定（ECIR 2027）。
+- **Fix the Code, Tune the Gain**（arXiv:2612.17676）：证明现有 gain-shape 量化器的增益同属一个单参数各向异性损失族，固定码本后调增益在 16 个数据集上两比特场景平均超越 Lucene OSQ 1.6 点。
+- **Luxical 2.0**（arXiv:2612.17639）：升级版轻量词法-稠密混合 embedding，CPU 吞吐 +60%，Apache-2.0 开源。
+- **CARE-PIC**（arXiv:2612.17357）：位置无关 KV 缓存复用引擎，按查询相关性筛选缓存块，TTFT 提速 4.25 倍同时保留 94.6% QA 质量。
+- **ADMIT**（arXiv:2612.18217）：文档 QA agent 的证据约束记忆准入机制，将词法污染降为零（NeurIPS 2026）。
+- **Recovering Affective Signals in Baroque Opera**（arXiv:2612.17787）：用符号音乐特征预测 18 世纪歌剧咏叹调文本的情感标注，Gemma 3 重标注将可预测信号翻倍。
+- **SEISMOS**（arXiv:2612.17483）：将语义分块（chunking）形式化为统计信号检测问题，RAG 端到端成本比生产级语义分块器低 15-23 倍（NeurIPS 2026）。
+- **User Satisfaction with a Production-Grade Generative AI Copilot in Well Construction**（arXiv:2612.18750）：巴西石油（Petrobras）生产级 RAG 副驾驶的 PLS-SEM 满意度田野研究，响应质量→感知收益是最强路径。
+- **Recursive Dense Retrieval (RDR)**（arXiv:2612.18472）：指令条件编码器统一单跳/多跳检索，构建检索树聚合证据，基于 475 万样本训练 RDR-8B，多跳基准平均超基线 5.8 Recall@5。
+- **Design Patent Prior-Art Retrieval Grounded in Examiner Citations**（arXiv:2612.18571）：基于审查员引用定义外观设计专利现有技术检索新任务与基准 ReD-OA，免训练 DALI 检索器双场景登顶（AAAI 2027）。
