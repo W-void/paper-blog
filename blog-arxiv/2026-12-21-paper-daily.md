@@ -3,124 +3,113 @@ title: "【推荐系统 Paper 日报】2026-12-21"
 date: 2026-12-21
 authors: [wangshuli]
 tags: [推荐系统, Paper日报, arxiv]
-km_source: "https://km.sankuai.com/md/2809075672"
+km_source: "https://km.sankuai.com/md/2809664956"
 ---
 
 # 【推荐系统 Paper 日报】2026-12-21
 
 ## 📊 今日概览
 
-今天处理的批次是 arXiv cs.IR 在 **2026年12月18日（周五）** 公告的最新论文，共 **42 篇**，其中与推荐系统强相关的有 **10 篇**（另有 3 篇用户建模/个性化相关值得一看）。本期最大看点：**生成式推荐（GR）方向连续三篇高质量工作扎堆出现**——SID 碰撞、N-best 验证器、记忆与泛化的取舍，加上 Cornell/Amazon 团队那篇"零样本 LLM 直接对标百万级交互训练的协同过滤"，这批论文对做生成式推荐的团队来说信息量很大。
+arXiv cs.IR 今天（Mon, 21 Dec 2026 公告）共更新 18 篇论文，其中推荐系统相关 9 篇，占比 50%，堪称"推荐系统专场"。本期最大亮点：LLM 与生成式推荐全面开花——腾讯微视的 LLM2VM 把大模型蒸馏进工业级轻量排序模型并在十亿级平台拿到正向 A/B，还有两篇生成式推荐新范式（连续空间协同过滤、请求可控解码）。此外，区域沙盒（Regional Sandbox）这篇来自短视频大厂的论文，直击"推荐系统迭代瓶颈在评估而非建模"的行业痛点，非常值得工业界同学一读。
 
 ## 🔥 推荐系统论文深度解读
 
-### 1. A Description is Worth a Million Clicks
+### 1. LLM2VM: Constrained Distillation of LLM Recommenders into Value Models
 
-📄 [arXiv:2612.27582](https://arxiv.org/abs/2612.27582) | 预印本 | André F. Cruz, Andreas Bjerre-Nielsen, Jon Kleinberg, Rediet Abebe（Cornell / Copenhagen / Amazon）
+📄 [arXiv:2612.30726](https://arxiv.org/abs/2612.30726) | 工业界实践（短视频平台，7天线上A/B） | Luoshu Wang, Yukang Yang 等（腾讯系团队）
 
-**🗣️ 大白话：** 这篇标题就够炸的——"一段商品描述顶一百万次点击"。作者做了个简单粗暴的对比：一边是吃了几百万条交互数据、调到飞起的协同过滤（CF），另一边是零样本 LLM，只给它商品描述和用户历史评论文本，让它直接预测用户会买什么。结果这个"文本白嫖党"的表现居然能打平用了约 **100 万条交互** 训出来的 CF。更有意思的是，作者用 LLM 把文本蒸馏成几千个可解释的商品特征，发现光靠这些特征就能达到同样效果——说明文本里蕴含的"偏好信息密度"远超单次点击。
+**🗣️ 大白话：** 工业推荐系统最后都靠一个轻量"打分模型"（value model）把几十路信号融合成一个分数来排序，以前全靠人工调公式。这篇论文的思路是：让大模型学会"综合考虑排序"，然后把它的判断力"压缩"进那个微秒级的小模型里。结果小模型在 CPU 上微秒级响应，还能保留 90% 以上的大模型排序收益，线上实验三个场景全正向，观看时长最高提升 0.96%。
 
-**🔬 专业讲解：** 核心论点是偏好表示（preference representation）的范式之争：几十年来我们依赖固定形式信号（ratings/likes/clicks）训练表示，而自由文本天然覆盖多商品共享的特征维度（呼应 Lancaster 的"商品=特征束"理论）——一条评论同时谈论多个特征，而一次交互只记录一次选择。实验覆盖 Amazon 和 Goodreads 六个大规模数据集，CF 端做了充分调参。结论三点：(1) 零样本文本基线 ≈ 百万级交互的 CF；(2) 蒸馏出的可解释特征与原文本文本预测力相当，验证了特征中介机制；(3) 固定形式 + 自由形式表示互补，联合建模优于任何单一模型。对做冷启动、无交互场景推荐的团队有直接启发。
-
----
-
-### 2. Generalize or Remember? Rethinking Generative Recommendation from a Data-Centric Perspective
-
-📄 [arXiv:2612.28748](https://arxiv.org/abs/2612.28748) | 预印本 | Yu Wang, Yonghui Yang, Le Wu, Pengyang Shao, Yunshan Ma, Richang Hong（中科大）
-
-**🗣️ 大白话：** 生成式推荐（GR）天天讲"泛化"，语义 ID（SID）让相似物品共享 token 知识。但这篇问了个扎心的问题：有些交互模式是跨用户反复出现的，这种"该背下来的东西"你非要泛化，不就等于把答案抄错吗？作者把训练数据切成"记忆子集"（有跨用户重复模式支撑的）和"泛化子集"，发现两者的梯度经常打架——死磕记忆会伤整体效果。于是提出 MemOPSD：训一个"记忆专精老师"，只对记忆样本做蒸馏，而且是在学生自己生成的轨迹上做 on-policy 蒸馏，避免了传统蒸馏里老师学生的状态分布错位。
-
-**🔬 专业讲解：** 方法论上是数据中心的思路：按目标转移是否被跨用户重复行为支撑来划分 memory/generalization 子集。分析发现 memory 特化提升子集性能但损害整体，且两个子集梯度冲突频繁。MemOPSD（memory-driven on-policy self-distillation）两个关键设计：(1) 选择性知识迁移——memory 教师只对 memory 样本施加监督，全体样本保留原始 GR 目标；(2) on-policy 蒸馏——沿学生生成的 SID 轨迹迁移，解决 teacher-forcing 前缀与推理状态不匹配的问题。在 3 个数据集 × 4 个 GR backbone 上一致提升。这是近期"GR 该记忆还是泛化"讨论里很扎实的一篇。
+**🔬 专业讲解：** 框架分两步：(1) 教师侧两阶段后训练——先 SFT 学 listwise 排序，再提出 **RankDAgger**（类似 DAgger 的交互式模仿学习）让教师从自己 rollout 到达的状态中学习，弥补 oracle 示范覆盖不足的问题，也可用用户反馈奖励做 RL；(2) 学生侧提出 **GuardedDistillation**，在拟合教师逐请求排序的同时加入约束，保证护栏指标（guardrail metrics）不劣化于基线。工程亮点是学生模型部署在 CPU 上微秒级出分，完全满足工业 ranker 的毫秒级/百万 QPS 要求。7 天线上 A/B 在三个内容场景全部拿到显著正收益，已有多个 launch 服务线上流量。这是"LLM 排序知识工业化落地"的代表性工作，RankDAgger + GuardedDistillation 两个技术点对做蒸馏的同学很有借鉴意义。
 
 ---
 
-### 3. N-best Verifier for Semantic-ID Generative Retrieval
+### 2. GReCF: Generative Recommendation via Continuous-Space Collaborative Filtering
 
-📄 [arXiv:2612.27573](https://arxiv.org/abs/2612.27573) | 预印本 | Benyu Zhang, Qiang Zhang, Huiying Li, Yanli Liu, Qifei Wang, Yao Zhang（Google）
+📄 [arXiv:2612.30575](https://arxiv.org/abs/2612.30575) | 生成式推荐 | Zhongzheng Wang, Zhewei Li, Yuanhe Tian, Quanming Yao, Shuxin Zheng
 
-**🗣️ 大白话：** SID 生成式检索有个隐藏 bug：训练时用 teacher-forcing 的 next-token prediction（NTP），但实际服务时是 beam search 出 N 个候选再排序，这两个目标根本不对齐——尤其当多个正样本都该被召回、或者 SID 碰撞时。Google 这篇的解法优雅：生成器冻住不动，只训一个超小的"验证器"（参数量只有生成器的 0.06%-0.19%），拿着生成器自己产出的 N-best 候选池做重排，把相关物品的概率顶上去。结果在 OpenOneRec 上 Recall@32 提升约 14%。
+**🗣️ 大白话：** 现在的推荐都是在已有商品库里挑东西，但用户的偏好可能根本不在库里。这篇论文直接更进一步：在连续空间里"生成"一个符合你口味的全新物品（比如直接生成一张你喜欢的图）。核心洞见是把"生成"重新定义为一个数学问题——在连续物品空间上做"协同过滤式的偏好场补全"，你喜欢的可能像你的邻居们喜欢的东西插值外推出来。
 
-**🔬 专业讲解：** 论文先证明了 NTP 目标与多正样本 item-ranking 目标仅在单正样本且 SID 无碰撞时等价——现实中 SID collision 和不可达路由都会破坏这个条件。NBV（N-best Verifier）是 serving 对齐的后训练方法：frozen generator 产出 N-best 池，NBV 利用冻结的历史隐状态、候选 SID embedding 和序列分数，在生成器自己的 distractor 上学习把概率质量集中到池内相关物品。参数量仅 3-14M，生成/搜索/grounding 全部冻结。OpenOneRec 四个 backbone 上 Recall@32 提升 13.7-14.6%，YaMBDa-5B 上 R@100 提升 7-9%。参数对齐的 DIN 对照实验隔离了打分架构的贡献。工业界做 SID 召回的可以直接抄作业。
-
----
-
-### 4. Distinct Semantic IDs for Generative Retrieval via Collision Separation with Stage-Aware Quantized Residuals
-
-📄 [arXiv:2612.27569](https://arxiv.org/abs/2612.27569) | 预印本 | Anjie Fang, Alexandros Karatzoglou, Bhoomit Vasani, Shiv Vitaladevuni, David Buchaca Prats, Fernando Morales（Telefónica / Google 等）
-
-**🗣️ 大白话：** 又一篇治 SID 碰撞的。RQ-VAE 量化会把不同物品挤进同一个 SID——生成器明明生成的 SID 是对的，却定位不到目标物品，白忙一场。作者先试了硬推开碰撞编码（DSCS），发现推太狠会掉重构质量；根因是碰撞损失移动了物品编码但 codebook 不跟着动。于是提出 SAQR：让每一级 codebook 从自己的残差学梯度，跟着编码一起动。两招合用，五个数据集上严格召回率 recall@10 平均相对提升 20%。
-
-**🔬 专业讲解：** 技术细节值得细读：DSCS（Direct SID Collision Separation）作为 RQ-VAE 训练目标直接对共享 SID 的物品编码施加斥力；高强度下碰撞减少但重构质量和检索双双下降，作者归因于 codebook 在 refit 之间固定不动导致的编码-码本错位。SAQR（Stage-Aware Quantized Residuals）让各级码本通过自身残差的梯度更新，实现编码与码本的协同演化。低强度 DSCS + SAQR 在保持重构增益的同时压低碰撞。跨 4 种检索任务类型验证，是 SID 量化方向的系统性改进。
+**🔬 专业讲解：** 论文将生成式推荐形式化为**连续物品空间的协同偏好场补全**（collaborative preference-field completion），分别提供 user-based 和 item-based CF 两种补全机制。实现上，GReCF（图像模态、无需 reference 图）用自适应多兴趣主题（multi-interest themes）表示用户，每次生成锚定一个主题，通过**残差偏好注意力**（residual preference attention）把用户/主题条件注入预训练扩散模型；配合 shared training 跨用户迁移证据、masked-interest training 学习共现主题间关系以支持超出历史的外推。作者还构建了百万级正交互的合成数据集 CIGR 和专门面向外推（extrapolation）的评估协议。实验显示在排序、个性化、图像质量、覆盖度与 CF 外推可靠性上均有竞争力，且冷启动场景也能保留初始兴趣。对做 AIGC×推荐的同学，这是把 CF 经典思想搬进生成模型的好范例。
 
 ---
 
-### 5. STOP: Sparse Task-Orthogonal Projections for Controlled Sharing in Multi-Task Recommendation
+### 3. MosaicRec: Diagnosing Specification Grounding and Set Construction in Recommendation Agents
 
-📄 [arXiv:2612.27439](https://arxiv.org/abs/2612.27439) | 预印本 | Yiming Che, Rajdeep Arora, Omid Memarrast, Ali Yaqoob, Sinduja Subramaniam, Evren Korpeoglu（Amazon）
+📄 [arXiv:2612.31020](https://arxiv.org/abs/2612.31020) | Benchmark | Zhiyi Shi, Xi Zhu 等（Jimeng Sun, Quanzheng Li 组）
 
-**🗣️ 大白话：** 多任务推荐的老大难：稀疏任务想蹭稠密任务的知识，但稠密任务的大梯度反过来会把共享专家带偏。PLE/CGC 这类门控方案有个漏洞——softmax 门控下每个任务的权重都严格为正，意味着稠密任务永远在"染指"所有共享专家。STOP 的思路是给每个任务把输入空间劈成"共享子空间"和"私有子空间"：共享专家只准写共享子空间（stop-gradient 实现），稀疏门控还允许任务完全退出共享。只多花 0.1-0.7% 参数，KuaiRand 上 CGC 平均 AUC 提升 0.89 个点。
+**🗣️ 大白话：** 推荐智能体（agent）接到的任务越来越复杂："给我推荐 5 本我去年没读完的、评分 4 分以上的科幻小说"——这既要理解你的约束条件（grounding），又要挑出一组满足所有约束的书（set construction）。端到端看结果你永远不知道 agent 到底是哪一步挂了。MosaicRec 就是把这条流水线拆开分别考试，精确定位 agent 的失败环节。
 
-**🔬 专业讲解：** 论文指出 CGC/PLE 的两条未被控制的干扰路径：(1) 任务通过无约束映射读 embedding，梯度可在任意位置冲突；(2) softmax 门控保证所有任务持续训练所有共享专家。STOP 用单一学习的正交基把每个任务输入分成共享/私有子空间，stop-gradient 限制共享专家仅写共享子空间，使 embedding 上的 per-sample 梯度冲突只能发生在秩可控的共享子空间内；理论上证明通过任务分支的所有梯度满足正交性当且仅当任务视图在共享子空间外正交。Sparsemax 门控实现精确的任务退出。参数效率上碾压 STEM（只用其 15-34% 参数达到相同或更优 mean AUC），工业界多任务场景值得跟进。
-
----
-
-### 6. FaithProfile-Bench: Benchmarking Faithfulness in LLM-Generated Natural-Language User Profiles for Recommendation
-
-📄 [arXiv:2612.28814](https://arxiv.org/abs/2612.28814) | 预印本 | Xiao Chen, Xiangmeng Wang, Haitao Li, Changyi Ma, Hongzhi Yin, Qing Li（香港城市大学 / 澳门大学等）
-
-**🗣️ 大白话：** LLM 推荐系统里流行用自然语言给用户画像（"该用户偏爱科幻片，最近转向纪录片"），但没人检查这些画像是不是瞎编的——大家只看下游指标涨没涨。这篇做了个"画像可信度基准"：1021 个画像、10 个 LLM、3 个数据集，逐条 claim 标注证据，还分了五类错误（含时间性失真）。结论很扎心：现有的忠实度评估器在这个场景迁移效果很差，尤其是抓不住时间性错误。作者顺手提出 CTF：把用户历史时间倒序再生成一遍画像，看行为顺序相关的说法会不会跟着变——不变就说明模型在瞎编。
-
-**🔬 专业讲解：** 核心贡献是把画像忠实度拆成 static descriptive faithfulness（画像陈述是否有历史证据支撑）和 dynamic temporal faithfulness（是否准确捕捉兴趣演化）两个维度，配五分类错误 taxonomy。CTF（Counterfactual Temporal Faithfulness）是反事实诊断器：对原始历史与时间倒置历史分别生成画像，检验动态性 claim 在干预下的行为顺序一致性。数据代码已开源（github.com/ShawnChenn/FaithProfileBench），做 LLM-based 推荐、user profiling 的应该都跑一下自己的模型。
+**🔬 专业讲解：** MosaicRec 将推荐 agent 的后检索阶段拆分为 **specification grounding**（把自然语言请求映射为可执行规范）和 **set construction**（构造满足规范的物品集合）两个可分别评估的阶段，并诊断二者的交互影响。数据来自 Goodreads 留出任务和独立构建的 Amazon 切分，每条数据配有 solver 认证的可行规范，约束包含需要 join 用户历史与目录元数据的个性化谓词。评估设计很讲究：交叉组合预测/金标规范 × LM/精确构造器，用反例搜索检查规范安全性。关键发现：相同金标规范下 Gemma 4 31B 显著优于同规模的 Qwen3-32B（受限集合构造能力差距）；保留原始请求和工具的模型构造器即使写出的规范不安全也可能返回有效推荐——说明中间规范的"安全性"与最终成功的关系比想象中复杂。对做 RecSys agent / tool-use 的同学是必读的评测方法论参考。
 
 ---
 
-### 7. Injecting Flashback-Style Spatio-Temporal Signals into Self-Attention for POI Recommendation
+### 4. SPA: A Structured Preference Attribution Framework for LLM-Based Explainable Recommendation
 
-📄 [arXiv:2612.28530](https://arxiv.org/abs/2612.28530) | 预印本 | Yijie Zhang, Congcong Ma（哈工大深圳）
+📄 [arXiv:2612.30909](https://arxiv.org/abs/2612.30909) | 可解释推荐 | Yuxiang Li, Yixin Song, Dazhong Shen, Chao Wang
 
-**🗣️ 大白话：** POI 推荐要建模时空信号（多久没来、周期规律、地理距离），但 SASRec 这类自注意力模型天生不带这些。RNN 系的 Flashback 调制很有效，可直接搬到注意力上有个坑：注意力分数可以是负数、还要加因果 mask，不好直接乘衰减因子。STARec 的做法是在打分阶段用加性方式注入"时间衰减+周期项+距离衰减"，softmax 和并行计算都不破坏。比较难得的是这篇的实验很诚实：Gowalla 上拿了第一，但 Foursquare 上 SASRec 还是更强——作者大方承认时空信号是"有条件的增益"而非万能药，稀疏数据上时间项甚至略有害，主要贡献来自空间项。
+**🗣️ 大白话：** LLM 给推荐写解释很流畅，但解释可能是"场面话"，并不真正反映它为什么推这个商品。SPA 的做法是：先把用户偏好拆成结构化的因子（哪个方面、什么观点、正负情感、什么场景），再用 Shapley 值算清楚每个因子对这次推荐到底贡献多大，最后只把真正起作用的证据喂给 LLM 写解释——解释和决策终于对齐了。
 
-**🔬 专业讲解：** STAttention 模块在 score 计算步骤注入时空调制：时间项合并周期性与时间衰减，空间项建模距离衰减，采用 softmax 归一化 + 加性因果 mask 保持并行性。另一个贡献是评估协议：distance-aware 负采样（取用户最后位置最近的 1000 个候选）比随机负采样更贴近真实空间约束、更有挑战性。结论对实践的指导意义大于刷点本身：时空信号注入应当选择性使用并按数据集验证，"训练 loss 更低 ≠ 测试更好"的观察也值得注意。
-
----
-
-### 8. Understanding Distribution Structure on Calibrated Recommendation Systems: A Study on Genre-Based Movie Recommendation
-
-📄 [arXiv:2612.27576](https://arxiv.org/abs/2612.27576) | 预印本 | Diego Correa da Silva 等（巴西团队）
-
-**🗣️ 大白话：** 校准推荐（calibrated recommendation）追求推荐列表的体裁分布贴合用户偏好分布，而不是全推最相关的。这篇问了个基础问题：用户偏好分布本身长什么样？答案：结构很弱——几乎所有的聚类/混合模型都只能找到 2-4 个组，轮廓系数最高才 0.32。更微妙的是，经过候选生成后，用户在偏好组上的归属基本退化为随机水平；不做校准的 top-10 列表恢复不了这些归属，校准能恢复一大半。而且校准权重从 0.1 拉到 1.0，列表换了不少物品但体裁构成和失准度几乎不变。
-
-**🔬 专业讲解：** 方法论上是分布结构的系统性分析：沿校准管线对三个 G 维分布（偏好、候选、推荐列表）拟合 15 种标注模型，用匹配不变且机会校正的 ARI/AMI 评估组保持性、Silhouette 评估内聚性、五折可复现性加近似统计检验。发现：(1) 偏好分布结构弱且粗糙，被稀有单体裁类别主导；(2) 候选生成阶段用户分组信息大量丢失；(3) 校准能部分恢复分组归属但程度依赖推荐器；(4) 散度度量下校准权重对体裁构成的边际影响很小。对理解"校准到底改变了什么"很有价值。
+**🔬 专业讲解：** 框架三步走：(1) 生成保留 aspect / opinion / polarity / context 细粒度信息的结构化偏好因子；(2) 用轻量级 factor-conditioned scorer + **Shapley 归因**量化每个因子对当前预测的 interaction-specific 支持度（带符号），区别于以往只按语义相关性选择线索的做法；(3) 通过连续表征条件化 + 文本条件化两种方式把选中因子、归因符号和 scorer 导出的交互表征注入 LLM，实现推荐与决策对齐的联合解释生成。在两个评论数据集上推荐性能和解释质量双提升。核心贡献在于把"可解释性"从生成后合理化变成有归因理论支撑的可验证过程，思路对 XAI 方向普遍适用。
 
 ---
 
-### 9. User Satisfaction Prediction in the Era of AI-Generated Summaries at NAVER
+### 5. Say What You Want, Skip What You Don't: Steering Generative Recommenders via Decoupled Reading and Descendant Look-Ahead
 
-📄 [arXiv:2612.28886](https://arxiv.org/abs/2612.28886) | 预印本 | Jina Lee, Young-In Song, Jung Ah Park, Hee-Cheol Seo, Tetsuya Sakai（NAVER / Waseda）
+📄 [arXiv:2612.29876](https://arxiv.org/abs/2612.29876) | 生成式推荐 / 免训练控制 | Kairan Zhang, Haoran Wang 等（腾讯优图 Xiuqiang He 团队）
 
-**🗣️ 大白话：** NAVER 搜索页顶部的 AI 摘要（AI Briefing）让用户不点链接就能拿到答案——但这把传统点击指标搞废了：满意的用户和放弃的用户在日志里长得一模一样（都没点击）。NAVER 招了用户装浏览器插件记录 1523 个搜索会话并打 5 分满意度，然后发现 LLM 只看行为日志（不看任何用户主动输入）就能以 QWK 0.484 的水平预测满意度。两个规律很有意思：翻 SERP 翻得越深满意度越低；用了 AI Briefing 的会话满意度更高。
+**🗣️ 大白话：** 生成式推荐器把物品当"语义 ID"来解码生成，但用户经常说"来点轻松的，不要政治内容"这种带否定和混合条件的自然语言需求。直接微调推荐器会"读歪"请求——论文实测否定语义的准确率从 67.6% 掉到 40.0%。ReqSteer 的思路是：推荐器完全不动，加一个外部"请求阅读器"负责理解你的话，再在解码时做前瞻剪枝，保证满足约束的候选活下来。
 
-**🔬 专业讲解：** 这是搜索满意度度量在 AI 摘要时代的一次重要实证。用户研究采集行为信号 + 5 点满意度标签，LLM judge 仅凭行为记录达到 QWK 0.484（跨三类任务稳定）。发现"滚动深度"与满意度负相关、"AIB 使用"与满意度正相关，且不同任务类型下结论一致。对搜索/推荐平台做 satisfaction 建模、尤其是 zero-click 场景下的评估体系设计有直接参考价值。
+**🔬 专业讲解：** ReqSteer 保持生成式推荐 backbone 冻结，将请求解析解耦给 **Compositional Request Reader**（基于文本蕴含为属性和约束数量打分）。利用 SID 构成有限目录 trie 的结构性质，提出 **Cumulative Descendant Look-Ahead**：在 beam search 早期对真实后代物品聚合打分，让满足约束的候选不被早期剪枝误杀；辅以 **Co-Visitation History Support** 解决用户无关的 tie-breaking。在 MIND / Beauty / ML-25M 上的双阈值交叉标注评测中，ReqSteer 在三个领域均取得冻结骨干控制器中的最高正向满足率，且跨 5 个 backbone、2 个领域免重训迁移。对"不重训大模型、只加外挂控制"这条路线（类似 steering/prompt control）的同学很有参考价值。
+
+---
+
+### 6. Internalizing Dense Recommendation Knowledge for Generative Recommendation via Progressive Transfer
+
+📄 [arXiv:2612.29601](https://arxiv.org/abs/2612.29601) | 生成式推荐 / 知识迁移 | Yuxi Huang, Silin Zhou 等（Shuo Shang 组）
+
+**🗣️ 大白话：** 生成式推荐（GR，直接生成语义 ID）和传统稠密检索推荐（DR）是两个世界，之前大家只是用 DR 帮 GR 学 ID 或做辅助检索。DEGET 走得更深：分阶段把 DR 学到的"稠密匹配知识"一步步灌进 GR 的编码器-解码器，让生成模型本身继承这份能力，效果稳定上涨。
+
+**🔬 专业讲解：** DEGET 提出**渐进式 Dense-to-Generative Transfer**：(1) 先通过全目录稠密匹配联合优化语义投影器和编码器，让它们从 DR 捕获用户偏好知识；(2) 用学到的投影器把物品量化为 SID；(3) 冻结编码器和稠密物品表示（保留全目录学到的偏好知识），只训练解码器把稠密知识"表达"为 SID 生成，使共享的 SID embedding 扎根于 DR 知识；(4) SID embedding 与冻结物品表示结合用于历史编码，最后 encoder-decoder 联合适配完成知识内化。实验显著超越强基线，且保留基线 SID tokenizer、仅应用渐进迁移策略就能让已有 GR 方法一致涨点。对做生成式检索/推荐预训练的同学，这是一个清晰可复用的训练范式。
 
 ---
 
-### 10. GraphReduce: Coverage-Preserving LLM Aggregation for E-commerce Review Insights
+### 7. Fast, Cheap, and Faithful: A Regional Sandbox for Autonomous RecSys Research
 
-📄 [arXiv:2612.27283](https://arxiv.org/abs/2612.27283) | 预印本 | Hao Jiang, Xin Li, Yichi Zhang, Weisi Lin（NTU 等）
+📄 [arXiv:2612.30146](https://arxiv.org/abs/2612.30146) | 工业级评估系统 | Yi Wu, Klemen Kloboves 等（某头部短视频平台）
 
-**🗣️ 大白话：** 电商详情页动辄几千条评论，页面只能露出几条"精选洞察"。直接让 LLM 总结有个致命问题：它会生成看起来很合理的高层主题，然后悄悄把长尾证据丢了——丢了你也不知道。GraphReduce 把总结拆成流水线：先抽评论级 tuple，再用对比学习投影 + 图聚类聚成 insight 簇，LLM 只负责最后的命名和排序，成员账目全程在生成步骤之外保管，证据覆盖率就守住了。还发现一个反直觉的事：纯 LLM 和主题模型基线在排序指标上可能看起来很有竞争力，但实际漏掉了大量输入证据——排序指标会骗人。
+**🗣️ 大白话：** LLM agent 几小时就能写出一个推荐模型新点子，但验证它靠不靠谱还得线上 A/B 跑几周——瓶颈从"想点子"变成了"做验证"。常见做法是随机抽一部分流量训练，但随机抽样会把用户-物品交互图抽稀疏，模型质量大幅失真。这篇的答案简单粗暴又有效：不抽流量，而是圈一个小地区，用那个地区 100% 的数据训练和生产一模一样的模型。一个小地区的交互图是完整稠密的，训练成本却只有零头。
 
-**🔬 专业讲解：** 结构化 review-insight mining 框架：tuple 抽取（带 anti-copy 强化学习目标提升抽取质量）→ 冻结句向量上的对比投影层 + 基于局部邻域结构的图聚类 → LLM reducer/ranker 负责簇命名与排序。关键设计是把 membership accounting 移出生成步骤，避免直接 LLM 摘要的"plausible theme + silent long-tail drop"失败模式。三个品类基准上，对金标 insight 簇的恢复率超过无损 embedding 基线，同时排序质量相当。做评论洞察、UGC 聚合的实用参考。
+**🔬 专业讲解：** 在某短视频平台排序模型上的验证：Regional Sandbox 训出的模型在线上区域实验中达到生产级质量，而等规模随机抽样模型显著劣化满意用户参与度。训练速度上，流式模式快一个数量级，物化快照模式快近两个数量级；且离线信号 run-to-run 噪声更低、与生产的方向一致率更高。论文还提出**多评估器 agent 框架**，通过共享 journal 协调沙盒与生产评估，让工程师和 LLM agent 迭代出的多个改动最终被生产采用。这篇是"LLM agent 时代的推荐系统研发基础设施"代表工作，对工业界做 offline-online consistency、低成本实验平台的同学价值极高。
 
 ---
+
+### 8. Multi-Relational Dependency Recovery via Dual-Level Graph Expansion for Federated Bundle Recommendation
+
+📄 [arXiv:2612.30311](https://arxiv.org/abs/2612.30311) | 联邦推荐 / Bundle 推荐 | Wenchuan Yang, Bo Yan, Suoyi Tan, Xin Lu
+
+**🗣️ 大白话：** Bundle 推荐（推荐一篮子物品）在联邦场景下更难：用户交互分散在各客户端，用户-bundle-item 三种关系传不动了，直接传原始交互又会泄露隐私。FedBRIDGE 的方案是不传原始数据、不传用户 embedding，只在两个层面找"邻居"补全缺失的依赖：协同层面用模糊匹配找相似用户，组成层面用 bundle-item 从属关系找结构邻居。
+
+**🔬 专业讲解：** FedBRIDGE 提出双重图扩展：(1) **协同层**——各客户端把用户交互过的 bundle 和 item 聚合为偏好代理（preference proxies），通过模糊隶属度匹配跨客户端识别协同邻居，避免传输原始交互或显式用户向量；(2) **组成层**——从 bundle-item 从属关系识别结构相关邻居；(3) **bundle 级对比对齐**保证图扩展过程中的语义一致性。在三个公开数据集上全面超越最强联邦推荐基线，相对提升最高 47.2%。对做联邦学习 + 多关系推荐交叉方向的同学是扎实的 baseline 工作。
+
+---
+
+### 9. Degree-Corrected Motif Closure for Graph Contrastive Recommendation
+
+📄 [arXiv:2612.30399](https://arxiv.org/abs/2612.30399) | 图对比学习推荐 | Muhammad Naeem, Jian Yu 等
+
+**🗣️ 大白话：** 图推荐里流行的"motif 闭包"信号有个坑：热门物品度数高，天然参与各种局部结构，你观察到的 motif 可能只是"它太火了"的副产品，根本不是有信息量的协同信号。这篇提出拿一个"保持度数的零模型"当参照，只保留那些显著超出热度预期的、真正"令人惊讶"的 motif 闭包，把流行度偏差从图对比学习里剔出去。
+
+**🔬 专业讲解：** 提出 **Degree-Null Motif Surprisal Closure** 模型：以 degree-preserving null expectation 为基准评估 motif 闭包的 surprisal，仅保留超出流行度效应的闭包；由保留闭包构成稀疏 motif 增强图视图，与 LightGCN 式骨干集成，用排序损失 + 图对比正则联合优化。动机直指图 CF 与图对比学习中"高阶结构信号被流行度污染"这一被忽视的混淆因素，思路（统计显著性检验做图结构去噪）在图学习其他场景也可迁移。
 
 ## 📋 其他论文速览
 
-- **Quantifying Modality Contribution in Continuous User Memory**（arXiv:2612.29118）：桌面个性化 Agent 的用户记忆该用哪种模态？屏幕像素和 OCR 最准，但无障碍树+交互元数据的性能/算力性价比最高。
-- **LR-AI: Evaluating an End-to-End LLM Pipeline from Search to Reading List for Systematic Reviews**（arXiv:2612.27586）：LLM 端到端做系统性文献综述，从选题到 300 篇阅读清单，能找回 92% 的原始综述入选文献。
-- **RAG Components Are Not Independently Rankable**（arXiv:2612.27580）：全因子实验证明 RAG 的 chunking/检索/融合/重排不能独立排名，换掉一个组件的效果取决于它的上下游。
-- **Monosemantic Retrieval**（arXiv:2612.27275）：把可解释性研究的单义性概念引入检索。
-- **FlowShard: Breaking Serialization Bottlenecks in GPU Graph-Based Search**（arXiv:2612.28755）：GPU 图检索索引的序列化瓶颈优化。
-- **From Relevance to Utility: Yuanbao Search for LLM Agents**（arXiv:2612.29115）：腾讯元宝面向 LLM Agent 的搜索，从相关性转向效用度量。
-- **Consensus-Anchored Expansion for Noise-Resilient Re-ranking**（arXiv:2612.27849）：共识锚定的噪声鲁棒重排序。
-- **VLM-Guided Cross-Encoders for Scalable Search Relevance**（arXiv2612.27420）：视觉语言模型引导的可扩展搜索相关性交叉编码器。
+- **Design Debt in Neural Retrieval: Encoders Should Read Like BM25**（arXiv:2612.31336）：指出神经检索器从通用编码器微调继承了"设计债"，主张让编码器像 BM25 一样"阅读"文本，反思稠密检索的架构选择。
+- **IMPRINT: Rethinking Retrieval for Long-Term Conversational Agent Memory**（arXiv:2612.30095）：质疑长期对话记忆系统清一色用稠密向量 + 余弦相似度检索的范式，认为这个原语本身才是瓶颈。
+- **Ask Once, Answer Many: Rethinking Shared Memory for Multi-User Agents Across Organizational Silos**（arXiv:2612.29983）：研究多用户跨组织孤子的职场 agent 共享记忆问题，主张共享决策应前移到信息获取阶段。
+- **TRIM: Training-Free Retrieval from Intermediate Model States**（arXiv:2612.29933）：无需训练即可从 LLM 中间层读出检索能力，证明这些层并非缺乏检索信息而是缺乏读出方式。
+- **EvoLog: Tracking Knowledge Evolution with Logs for Retrieval-Augmented Generation**（arXiv:2612.30707）：通过日志追踪语料知识演化，解决 RAG 检索器返回过期事实的问题。
+- **What Survives the Proof? How Lean Proof Packaging Changes Premise Retrieval Scores**（arXiv:2612.30549）：分析 Lean 证明打包方式对前提检索评测分数的影响，属形式化数学 + IR 交叉评测研究。
+- **Retrieval-Augmented Modular Prompt Tuning for Low-Resource Data-to-Text Generation**（arXiv:2612.30538）：检索增强的模块化 prompt 调优，面向低资源 data-to-text 生成。
+- **KNIT: Recovering the Passage That Top-k Truncation Cuts**（arXiv:2612.30020）：解决多跳问答中 top-k 截断误删关键证据段落的问题，尝试找回被切掉的 passage。
+- **Zero-LLM Cross-Lingual Graph-Constrained MCP Dispatch**（arXiv:2612.29724）：面向印度 22 种法定语言的 MCP 工具路由，零 LLM 方案 + 图约束 + 保形弃权，覆盖法律条文链接场景。
